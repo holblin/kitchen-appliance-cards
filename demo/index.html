@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Appliance Cards demo</title>
+<style>
+  body { margin: 0; background: #111923; color: #e9f4ff; font-family: system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 340px),1fr)); gap: 14px; max-width: 1400px; padding: 24px; margin: auto; }
+  main > * { min-width: 0; }
+</style>
+<main></main>
+<script type="module">
+  import '../dist/kitchen-appliance-cards.js';
+  const state = (state, attributes = {}) => ({ state, attributes });
+  const states = {
+    'sensor.front_left': state('6'), 'sensor.rear_left': state('Off'), 'sensor.center': state('Off'),
+    'sensor.front_right': state('Off'), 'binary_sensor.front_right_hot': state('on'),
+    'binary_sensor.cooktop_active': state('on'), 'binary_sensor.microwave_door': state('off'),
+    'sensor.microwave_cycle': state('active'), 'sensor.microwave_power': state('900', { unit_of_measurement: 'W' }),
+    'sensor.microwave_finish': state(new Date(Date.now() + 80_000).toISOString()),
+    'select.cooktop_lamp_level': state('high', { options: ['off', 'low', 'high'] }),
+    'fan.vent': state('on', { percentage: 50 }), 'button.microwave_stop': state('unknown'),
+    'water_heater.oven': state('Bake', { current_temperature: 165, temperature: 176.7, temperature_unit: '°C', operation_mode: 'Bake', min_temp: 76.7, max_temp: 287.8, operation_list: ['off', 'Bake', 'Convection Bake', 'Air Fry'] }),
+    'sensor.oven_status': state('Baking'), 'sensor.oven_timer': state('552'),
+    'binary_sensor.oven_remote_enabled': state('on'), 'select.oven_light': state('Off', { options: ['Off', 'High'] }),
+    'switch.convection_conversion': state('on'),
+  };
+  const hass = { states, config: { unit_system: { temperature: '°C' } }, formatEntityState: (item) => item.state, callService: async () => {} };
+  const place = (tag, config) => {
+    const card = document.createElement(tag);
+    card.setConfig(config);
+    card.hass = hass;
+    document.querySelector('main').append(card);
+  };
+  const accessories = { lamp_level: 'select.cooktop_lamp_level', fan: 'fan.vent' };
+  place('kitchen-cooktop-card', { ...accessories, zone_1: 'sensor.rear_left', zone_2: 'sensor.front_left', zone_3: 'sensor.center', zone_4: 'sensor.front_right', hot_4: 'binary_sensor.front_right_hot', activity: 'binary_sensor.cooktop_active' });
+  place('kitchen-microwave-card', { ...accessories, door: 'binary_sensor.microwave_door', machine: 'sensor.microwave_cycle', finish: 'sensor.microwave_finish', power: 'sensor.microwave_power', stop: 'button.microwave_stop' });
+  place('kitchen-wall-oven-card', { oven: 'water_heater.oven', status: 'sensor.oven_status', remote: 'binary_sensor.oven_remote_enabled', lamp: 'select.oven_light', timer: 'sensor.oven_timer', convection: 'switch.convection_conversion', ge_home_controls: true });
+</script>
+</html>

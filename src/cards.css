@@ -1,0 +1,30 @@
+:host { display: block; min-width: 0; }
+ha-card { display: block; overflow: hidden; }
+h2 { margin: 0; padding: .65rem .9rem; font-size: 1.05rem; }
+.scene { position: relative; isolation: isolate; background: #0b1118; color: #e9f4ff; container-type: inline-size; }
+.art { display: block; width: 100%; user-select: none; pointer-events: none; }
+.art.overlay { position: absolute; inset: 0; }
+.pin { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; text-align: center; }
+.face { color: #e9f4ff; background: #254153; border: 1px solid #7998ad; border-radius: 100px; min-height: 30px; padding: .3em .65em; font: 650 clamp(10px, 2.7cqw, 15px)/1.05 system-ui; white-space: nowrap; cursor: pointer; }
+.face:focus-visible, dialog button:focus-visible { outline: 2px solid #a0e9ff; outline-offset: 2px; }
+.face:disabled { color: #b4c1ca; opacity: .7; cursor: default; }
+.face.danger { background: #552b38; border-color: #e2a6b4; }
+.face.zone { max-width: 32%; white-space: normal; min-height: 38px; background: #1c2e3dcc; }
+.face.zone strong { display: block; font-size: 1.1em; margin-top: .3em; }
+.face.zone.hot { background: #562d14; border-color: #ffc589; }
+.face.zone.active { border-color: #76dcef; }
+.indicator { width: max-content; max-width: 47%; font: 650 clamp(10px, 2.6cqw, 16px)/1.15 system-ui; }
+.indicator small { display: block; margin-top: .25em; color: #adc4d5; }
+.countdown { font: 700 clamp(20px, 6cqw, 42px)/1 ui-monospace, monospace; }
+.door-label { font-family: system-ui, sans-serif; font-size: clamp(11px, 3.1cqw, 19px); }
+.temperature { font-size: clamp(16px, 5cqw, 29px); }
+.readout-title { color: #adc4d5; font-size: clamp(10px, 2.45cqw, 15px); text-transform: uppercase; }
+dialog { color: var(--primary-text-color, #edf7ff); background: var(--card-background-color, #172532); border: 1px solid var(--divider-color, #617381); border-radius: 16px; padding: 18px; width: min(30rem, calc(100% - 32px)); max-height: 82dvh; box-sizing: border-box; }
+dialog::backdrop { background: #0009; }
+dialog h3 { margin: 0 0 12px; }
+dialog label { display: grid; gap: .3em; margin: 10px 0; }
+dialog input, dialog select, dialog button { color: inherit; background: var(--secondary-background-color, #2a3d50); border: 1px solid var(--divider-color, #8096a9); border-radius: 7px; padding: 9px; font: inherit; }
+dialog button { cursor: pointer; margin: 6px 6px 0 0; }
+dialog button:disabled { opacity: .55; cursor: default; }
+dialog p { margin: .5rem 0; }
+.message { margin: 0; padding: .55rem .8rem; color: var(--error-color, #ffb4b4); }
