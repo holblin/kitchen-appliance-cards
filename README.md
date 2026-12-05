@@ -108,6 +108,21 @@ For compatible GE Home ovens, the card can start Bake at the chosen temperature,
 
 ## Development
 
-Use Node.js 24. Run `npm test` and `npm run build`. The built file in `dist/` is a standalone module. Serve the repository directory over HTTP and open `demo/` to render all three cards using mock entities. The demo does not contact an appliance or Home Assistant.
+[Open Storybook](https://holblin.github.io/kitchen-appliance-cards/) to try the cooktop, microwave, and wall oven. Each appliance has **Playground**, **Mobile**, and **Desktop** stories. In **Controls**, edit **Bindings** to change the card configuration and **Entities** to change simulated Home Assistant states and attributes. Use **Home Assistant output** below the card to inspect service calls and entity-detail events. You can also simulate a service error. The previews use sample data and send their commands to a local mock.
+
+Use Node.js 24 to develop locally.
+
+```sh
+npm ci
+npm run storybook
+npm run typecheck
+npm test
+npm run build
+npm run build-storybook
+npx playwright install chromium
+npm run test:storybook
+```
+
+Vite packages the TypeScript web components, appliance graphics, and BEM styles as a single Home Assistant module at `dist/kitchen-appliance-cards.js`. Commit the rebuilt file with card changes. GitHub Actions checks the bundle, runs the unit and browser tests, and deploys Storybook from `main` after the checks pass.
 
 Community-maintained and MIT-licensed. See the [Home Assistant dashboard plugin guide](https://contributors.home-assistant.io/marketplace/guides/dashboard/) for Marketplace packaging and catalog details.

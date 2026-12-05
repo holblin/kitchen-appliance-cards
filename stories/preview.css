@@ -1,0 +1,28 @@
+.appliance-preview {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 16px;
+  background: #111923;
+  color: #e9f4ff;
+  font: 15px/1.4 system-ui, sans-serif;
+}
+
+.appliance-preview__card {
+  display: block;
+  max-width: var(--preview-card-width, 680px);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #425464;
+  border-radius: 12px;
+  background: #172532;
+}
+
+.appliance-preview__activity {
+  max-width: var(--preview-card-width, 680px);
+  margin: 16px auto 0;
+}
+
+.appliance-preview__log {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

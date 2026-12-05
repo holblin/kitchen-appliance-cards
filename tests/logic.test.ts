@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { available, numberValue, duration, microwaveDisplay, nextFanSpeed, nextLampLevel, dualTemperature, ovenTemperature } from '../src/logic.js';
+import { available, numberValue, duration, microwaveDisplay, nextFanSpeed, nextLampLevel, dualTemperature, ovenTemperature } from '../src/logic.ts';
+import type { EntityAttributes } from '../src/types.ts';
 
-const state = (value, attributes = {}) => ({ state: value, attributes });
+const state = (value: string, attributes: EntityAttributes = {}) => ({ state: value, attributes });
 
 test('unavailable and blank readings stay distinct from a numeric zero', () => {
   assert.equal(available(state('unknown')), false);

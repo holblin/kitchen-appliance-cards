@@ -1,34 +1,73 @@
-function node(tag, text, className) {
+import './layout-countdown.ts';
+import { artwork } from './artwork.ts';
+import styles from './cards.css?inline';
+import { available, dualTemperature, duration, microwaveDisplay, nextFanSpeed, nextLampLevel, numberValue, ovenTemperature } from './logic.ts';
+import type { ApplianceConfig, EntityKey, EntityState, HomeAssistant, LovelaceElement, PictureElementsConfig } from './types.ts';
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null, className?: string): HTMLElementTagNameMap[K];
+function node(tag: 'ha-card', text?: string | null, className?: string): HTMLElement;
+function node(tag: string, text?: string | null, className?: string) {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;
   if (className) element.className = className;
   return element;
 }
 
-const field = (name, domain, label) => ({ name, selector: { entity: { filter: [{ domain }] } }, label });
-const form = (fields) => ({ schema: [{ name: 'name', selector: { text: {} } }, ...fields], computeLabel: (entry) => entry.label || 'Card name' });
+interface Field {
+  name: string;
+  selector: Record<string, unknown>;
+  label?: string;
+}
 
-class ApplianceCard extends HTMLElement {
+const field = (name: EntityKey, domain: string | string[], label: string): Field =>
+  ({ name, selector: { entity: { filter: [{ domain }] } }, label });
+const form = (fields: Field[]) =>
+  ({ schema: [{ name: 'name', selector: { text: {} } }, ...fields], computeLabel: (entry: Field) => entry.label || 'Card name' });
+
+const cooktopZones = [
+  ['zone_1', 'hot_1', 'Left rear Flex', 22.5, 29],
+  ['zone_2', 'hot_2', 'Left front Flex', 22.5, 63],
+  ['zone_3', 'hot_3', 'Center', 56.2, 37],
+  ['zone_4', 'hot_4', 'Right front', 81.4, 67],
+] as const;
+
+abstract class ApplianceCard extends HTMLElement {
+  protected abstract readonly label: string;
+  protected abstract draw(): void;
+  protected config: ApplianceConfig = {};
+  protected home?: HomeAssistant;
+  protected tick?: ReturnType<typeof setTimeout>;
+  private configured = false;
+  private readonly root: ShadowRoot;
+  private readonly card: HTMLElement;
+  private readonly heading: HTMLHeadingElement;
+  private readonly scene: HTMLDivElement;
+  private readonly message: HTMLParagraphElement;
+  protected readonly dialog: HTMLDialogElement;
+  private picture?: HTMLElement & Partial<LovelaceElement<PictureElementsConfig>>;
+  private signature?: (EntityState | undefined)[];
+
   constructor() {
     super();
-    const root = this.attachShadow({ mode: 'open' });
-    root.append(node('style', styles));
+    this.root = this.attachShadow({ mode: 'open' });
+    this.root.append(node('style', styles));
     this.card = node('ha-card');
-    this.heading = node('h2');
-    this.scene = node('div', null, 'scene');
-    this.message = node('p', null, 'message');
+    this.heading = node('h2', null, 'appliance-card__heading');
+    this.scene = node('div', null, 'appliance-card__scene');
+    this.message = node('p', null, 'appliance-card__message');
     this.message.setAttribute('role', 'status');
     this.message.hidden = true;
-    this.dialog = node('dialog');
+    this.dialog = node('dialog', null, 'appliance-card__dialog');
     this.card.append(this.heading, this.scene, this.message);
-    root.append(this.card, this.dialog);
+    this.root.append(this.card, this.dialog);
   }
 
-  setConfig(config) {
+  setConfig(config: ApplianceConfig) {
     if (config.picture_elements && config.picture_elements.type !== 'picture-elements') {
       throw new Error('picture_elements must be a Home Assistant picture-elements card.');
     }
     this.config = config;
+    this.configured = true;
     if (config.picture_elements) {
       clearTimeout(this.tick);
       this.card.remove();
@@ -36,30 +75,31 @@ class ApplianceCard extends HTMLElement {
     } else {
       this.picture?.remove();
       this.picture = undefined;
-      if (!this.card.parentNode) this.shadowRoot.insertBefore(this.card, this.dialog);
+      if (!this.card.parentNode) this.root.insertBefore(this.card, this.dialog);
       this.refresh(true);
     }
   }
 
-  async loadPictureElements(config) {
+  private async loadPictureElements(config: PictureElementsConfig) {
     try {
-      const helpers = await window.loadCardHelpers();
+      const helpers = await window.loadCardHelpers?.();
+      if (!helpers) throw new Error('Home Assistant card helpers are unavailable.');
       if (this.config.picture_elements !== config) return;
       const picture = helpers.createCardElement(config);
       this.picture?.remove();
       this.picture = picture;
       if (this.home) picture.hass = this.home;
-      this.shadowRoot.insertBefore(picture, this.dialog);
+      this.root.insertBefore(picture, this.dialog);
     } catch (error) {
       if (this.config.picture_elements !== config) return;
       this.picture?.remove();
       this.picture = node('ha-card', 'Could not load the appliance layout.');
-      this.shadowRoot.insertBefore(this.picture, this.dialog);
+      this.root.insertBefore(this.picture, this.dialog);
       console.error('Kitchen Appliance Cards: failed to load picture elements', error);
     }
   }
 
-  set hass(value) {
+  set hass(value: HomeAssistant) {
     this.home = value;
     if (this.picture) this.picture.hass = value;
     this.refresh();
@@ -68,37 +108,46 @@ class ApplianceCard extends HTMLElement {
   connectedCallback() { this.refresh(true); }
   disconnectedCallback() { clearTimeout(this.tick); }
   getCardSize() { return this.picture?.getCardSize?.() ?? 5; }
-  state(key) { return this.home?.states?.[this.config[key]]; }
+  state(key: EntityKey) {
+    const id = this.config[key];
+    return id ? this.home?.states[id] : undefined;
+  }
   refresh(force = false) {
-    if (!this.isConnected || !this.config || this.config.picture_elements) return;
-    const signature = Object.values(this.config).filter((value) => typeof value === 'string' && this.home?.states[value]).map((id) => this.home.states[id]);
-    if (!force && signature.length === this.signature?.length && signature.every((value, index) => value === this.signature[index])) return;
+    if (!this.isConnected || !this.configured || this.config.picture_elements) return;
+    const signature = Object.values(this.config).flatMap((value) => {
+      const state = typeof value === 'string' ? this.home?.states[value] : undefined;
+      return state ? [state] : [];
+    });
+    const previous = this.signature;
+    if (!force && signature.length === previous?.length && signature.every((value, index) => value === previous[index])) return;
     this.signature = signature;
-    const focused = this.shadowRoot.activeElement?.dataset.button;
-    this.heading.textContent = this.config.name || this.constructor.label;
+    const focused = this.root.activeElement instanceof HTMLElement ? this.root.activeElement.dataset.button : undefined;
+    this.heading.textContent = this.config.name || this.label;
     this.scene.replaceChildren();
     clearTimeout(this.tick);
     this.draw();
     if (focused) [...this.scene.querySelectorAll('button')].find((button) => button.dataset.button === focused)?.focus({ preventScroll: true });
   }
 
-  image(name, overlay = false) {
-    const image = node('img', null, overlay ? 'art overlay' : 'art');
+  image(name: keyof typeof artwork, overlay = false) {
+    const image = node('img', null, 'appliance-card__artwork');
+    if (overlay) image.classList.add('appliance-card__artwork--overlay');
     image.alt = '';
     image.src = artwork[name];
     this.scene.append(image);
   }
 
-  pin(element, x, y) {
-    element.classList.add('pin');
+  pin<T extends HTMLElement>(element: T, x: number, y: number): T {
+    element.classList.add('appliance-card__pin');
     element.style.left = `${x}%`;
     element.style.top = `${y}%`;
     this.scene.append(element);
     return element;
   }
 
-  button(text, x, y, action, { disabled = false, className = '' } = {}) {
-    const button = node('button', text, `face ${className}`);
+  button(text: string, x: number, y: number, action: () => void, { disabled = false, modifiers = [] }: { disabled?: boolean; modifiers?: string[] } = {}) {
+    const button = node('button', text, 'appliance-card__control');
+    button.classList.add(...modifiers.map((modifier) => `appliance-card__control--${modifier}`));
     button.type = 'button';
     button.dataset.button = text;
     button.disabled = disabled;
@@ -106,28 +155,28 @@ class ApplianceCard extends HTMLElement {
     return this.pin(button, x, y);
   }
 
-  info(key) {
+  info(key: EntityKey) {
     const entityId = this.config[key];
     if (entityId) this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId } }));
   }
 
-  showError(message) {
+  showError(message: string) {
     this.message.textContent = message;
     this.message.hidden = !message;
   }
 
-  async send(key, action, data = {}, domain) {
+  async send(key: EntityKey, action: string, data: Record<string, unknown> = {}, domain?: string) {
     const id = this.config[key];
-    if (!id || !available(this.state(key))) return this.showError('This control is unavailable.');
+    if (!id || !this.home || !available(this.state(key))) return this.showError('This control is unavailable.');
     this.showError('');
     try {
       await this.home.callService(domain ?? id.split('.')[0], action, data, { entity_id: id });
     } catch (error) {
-      this.showError(error?.message || 'Home Assistant could not apply that change.');
+      this.showError(error instanceof Error ? error.message : 'Home Assistant could not apply that change.');
     }
   }
 
-  open(title, content) {
+  open(title: string, content: HTMLElement[]) {
     const close = node('button', 'Close');
     close.type = 'button';
     close.addEventListener('click', () => this.dialog.close());
@@ -137,34 +186,35 @@ class ApplianceCard extends HTMLElement {
     close.focus();
   }
 
-  confirm(title, description, action) {
+  confirm(title: string, description: string, action: () => void) {
     const accept = node('button', 'Confirm');
     accept.type = 'button';
     accept.addEventListener('click', () => { this.dialog.close(); action(); });
     this.open(title, [node('p', description), accept]);
   }
 
-  lamp(x, y) {
+  lamp(x: number, y: number) {
     const key = this.config.lamp_level ? 'lamp_level' : 'lamp';
     if (!this.config[key]) return;
     const state = this.state(key);
-    const on = key === 'lamp_level' ? ['high', 'low'].includes(state?.state) : !['off', 'Off'].includes(state?.state);
-    const level = key === 'lamp_level' ? { off: '0%', low: '50%', high: '100%' }[state?.state] : on ? 'On' : 'Off';
+    const levels: Record<string, string> = { off: '0%', low: '50%', high: '100%' };
+    const on = !['off', 'Off'].includes(state?.state ?? '');
+    const level = key === 'lamp_level' ? levels[state?.state ?? ''] : on ? 'On' : 'Off';
     this.button(`Light ${available(state) ? level || '—' : '—'}`, x, y, () => {
       const latest = this.state(key);
       if (key === 'lamp_level') {
         const option = nextLampLevel(latest);
         if (option) this.send(key, 'select_option', { option });
-      } else if (this.config.lamp.startsWith('select.')) {
-        const option = ['off', 'Off'].includes(latest?.state) ? 'High' : 'Off';
-        if (latest.attributes?.options?.includes(option)) this.send(key, 'select_option', { option });
+      } else if (this.config.lamp?.startsWith('select.')) {
+        const option = ['off', 'Off'].includes(latest?.state ?? '') ? 'High' : 'Off';
+        if (latest?.attributes?.options?.includes(option)) this.send(key, 'select_option', { option });
       } else {
         this.send(key, 'toggle');
       }
     }, { disabled: !available(state) });
   }
 
-  vent(x, y) {
+  vent(x: number, y: number) {
     if (!this.config.fan) return;
     const state = this.state('fan');
     const speed = state?.state === 'off' ? 0 : numberValue(state?.attributes?.percentage);
@@ -177,30 +227,29 @@ class ApplianceCard extends HTMLElement {
 
 class CooktopCard extends ApplianceCard {
   static label = 'Cooktop';
+  protected readonly label = CooktopCard.label;
   static getConfigForm() {
-    const positions = ['Left rear Flex', 'Left front Flex', 'Center', 'Right front'];
     return form([
-      ...positions.flatMap((label, index) => [field(`zone_${index + 1}`, 'sensor', `${label} power`), field(`hot_${index + 1}`, 'binary_sensor', `${label} residual heat`)]),
+      ...cooktopZones.flatMap(([power, heat, label]) => [field(power, 'sensor', `${label} power`), field(heat, 'binary_sensor', `${label} residual heat`)]),
       field('activity', 'binary_sensor', 'Burner activity'), field('lock', 'binary_sensor', 'Child lock'), field('timer', 'sensor', 'Timer'),
       field('lamp_level', 'select', 'Work light level'), field('lamp', 'light', 'Work light switch'), field('fan', 'fan', 'Four-speed vent'),
     ]);
   }
   draw() {
     this.image('cooktop');
-    const positions = [['Left rear Flex', 22.5, 29], ['Left front Flex', 22.5, 63], ['Center', 56.2, 37], ['Right front', 81.4, 67]];
-    positions.forEach(([label, x, y], index) => {
-      const key = `zone_${index + 1}`;
-      const hotState = this.state(`hot_${index + 1}`);
+    cooktopZones.forEach(([key, heatKey, label, x, y]) => {
+      const hotState = this.state(heatKey);
       const hot = hotState?.state === 'on';
       const power = this.state(key);
       const active = available(power) && !['off', '0', 'ready'].includes(power.state.toLowerCase());
-      const control = this.button(label, x, y, () => this.info(this.config[key] ? key : `hot_${index + 1}`), {
-        disabled: !this.config[key] && !this.config[`hot_${index + 1}`], className: `zone${hot ? ' hot' : active ? ' active' : ''}`,
+      const control = this.button(label, x, y, () => this.info(this.config[key] ? key : heatKey), {
+        disabled: !this.config[key] && !this.config[heatKey],
+        modifiers: ['zone', ...(hot ? ['hot'] : active ? ['active'] : [])],
       });
       const value = available(power) ? power.state : '—';
-      control.append(node('strong', `${value}${hot ? ' · Hot' : ''}`));
+      control.append(node('strong', `${value}${hot ? ' · Hot' : ''}`, 'appliance-card__zone-value'));
     });
-    for (const [key, label, x] of [['activity', 'Burners', 19], ['lock', 'Lock', 50], ['timer', 'Timer', 81]]) {
+    for (const [key, label, x] of [['activity', 'Burners', 19], ['lock', 'Lock', 50], ['timer', 'Timer', 81]] as const) {
       if (!this.config[key]) continue;
       const state = this.state(key);
       const value = available(state) ? (this.home?.formatEntityState?.(state) ?? state.state) : '—';
@@ -213,6 +262,7 @@ class CooktopCard extends ApplianceCard {
 
 class MicrowaveCard extends ApplianceCard {
   static label = 'Microwave';
+  protected readonly label = MicrowaveCard.label;
   static getConfigForm() {
     return form([
       field('door', 'binary_sensor', 'Door sensor'), field('machine', ['sensor', 'binary_sensor'], 'Cooking state'),
@@ -223,38 +273,43 @@ class MicrowaveCard extends ApplianceCard {
   }
   draw() {
     this.image('microwave');
-    this.image({ on: 'doorOpen', off: 'doorClosed' }[this.state('door')?.state] || 'doorUnknown', true);
-    const display = this.pin(node('div', null, 'indicator'), 35, 43);
+    const door = this.state('door')?.state;
+    this.image(door === 'on' ? 'doorOpen' : door === 'off' ? 'doorClosed' : 'doorUnknown', true);
+    const display = this.pin(node('div', null, 'appliance-card__indicator'), 35, 43);
     const digits = node('span');
-    const caption = node('small');
+    const caption = node('small', null, 'appliance-card__caption');
     display.append(digits, caption);
     const update = () => {
       const view = microwaveDisplay(this.state('door'), this.state('machine'), this.state('finish'), Date.now());
       digits.textContent = view.text;
-      digits.className = view.caption ? 'countdown' : 'door-label';
+      digits.className = view.caption ? 'appliance-card__countdown' : 'appliance-card__door-label';
       caption.textContent = view.caption || '';
       if (view.delay && this.isConnected) this.tick = setTimeout(update, view.delay);
     };
     update();
     const machine = this.state('machine');
-    const active = ['active', 'cooking', 'on', 'pause', 'paused'].includes(machine?.state);
-    const mode = { active: 'Cooking', on: 'Cooking', cooking: 'Cooking', pause: 'Paused', paused: 'Paused', off: 'Idle', idle: 'Idle' }[machine?.state];
-    this.pin(node('span', mode ?? '—', 'indicator'), 81, 26);
+    const cycleStates = ['active', 'cooking', 'on', 'pause', 'paused'];
+    const active = cycleStates.includes(machine?.state ?? '');
+    const modes: Record<string, string> = { active: 'Cooking', on: 'Cooking', cooking: 'Cooking', pause: 'Paused', paused: 'Paused', off: 'Idle', idle: 'Idle' };
+    this.pin(node('span', modes[machine?.state ?? ''] ?? '—', 'appliance-card__indicator'), 81, 26);
     if (this.config.power) {
       const power = this.state('power');
       const watts = available(power) && numberValue(power.state) != null ? `${power.state} ${power.attributes?.unit_of_measurement || ''}`.trim() : '—';
-      this.pin(node('span', `Power · ${watts}`, 'indicator'), 81, 44);
+      this.pin(node('span', `Power · ${watts}`, 'appliance-card__indicator'), 81, 44);
     }
     if (active && this.config.stop) {
       this.button('■ Stop', 35, 67, () => this.confirm('Stop microwave?', 'This ends the current cooking cycle.', () => {
-        if (['active', 'cooking', 'on', 'pause', 'paused'].includes(this.state('machine')?.state)) {
+        if (cycleStates.includes(this.state('machine')?.state ?? '')) {
           // Button entities use "unknown" until pressed. Only "unavailable" blocks the action.
           const id = this.config.stop;
-          if (this.home.states[id] && this.home.states[id].state !== 'unavailable') {
-            this.home.callService('button', 'press', {}, { entity_id: id }).catch((error) => this.showError(error.message));
+          const button = this.state('stop');
+          if (id && button && button.state !== 'unavailable') {
+            this.home?.callService('button', 'press', {}, { entity_id: id }).catch((error: unknown) => {
+              this.showError(error instanceof Error ? error.message : 'Home Assistant could not apply that change.');
+            });
           }
         }
-      }), { className: 'danger' });
+      }), { modifiers: ['danger'] });
     }
     this.lamp(81, 69);
     this.vent(81, 83);
@@ -263,6 +318,8 @@ class MicrowaveCard extends ApplianceCard {
 
 class OvenCard extends ApplianceCard {
   static label = 'Wall oven';
+  protected readonly label = OvenCard.label;
+  private draftTemperature?: string;
   static getConfigForm() {
     return form([
       field('oven', 'water_heater', 'Oven'), field('status', 'sensor', 'Oven status'), field('remote', 'binary_sensor', 'Remote Enable'),
@@ -280,32 +337,32 @@ class OvenCard extends ApplianceCard {
     const state = this.state('oven');
     const attrs = state?.attributes;
     const actual = this.state('status');
-    this.pin(node('span', available(actual) ? actual.state : available(state) ? state.state : 'Unavailable', 'indicator'), 46.8, 18.5);
-    const reading = (label, value, y) => {
-      const text = node('div', null, 'indicator');
-      text.append(node('div', label, 'readout-title'), node('div', value, 'temperature'));
+    this.pin(node('span', available(actual) ? actual.state : available(state) ? state.state : 'Unavailable', 'appliance-card__indicator'), 46.8, 18.5);
+    const reading = (label: string, value: string, y: number) => {
+      const text = node('div', null, 'appliance-card__indicator');
+      text.append(node('div', label, 'appliance-card__readout-title'), node('div', value, 'appliance-card__temperature'));
       this.pin(text, 50, y);
     };
     const unit = attrs?.temperature_unit;
     const mode = attrs?.operation_mode ?? state?.state;
-    const cooking = available(state) && (attrs?.operation_list ?? []).includes(mode) && mode !== 'off';
+    const cooking = available(state) && mode && (attrs?.operation_list ?? []).includes(mode) && mode !== 'off';
     reading('Cavity temperature', dualTemperature(available(state) ? attrs?.current_temperature : null, unit), 53);
     reading('Target', dualTemperature(cooking ? attrs?.temperature : null, unit), 66);
     const seconds = numberValue(this.state('timer')?.state);
-    if (seconds > 0) this.pin(node('span', `Cook time left · ${duration(Math.ceil(seconds))}`, 'indicator'), 50, 75);
+    if (seconds != null && seconds > 0) this.pin(node('span', `Cook time left · ${duration(Math.ceil(seconds))}`, 'appliance-card__indicator'), 50, 75);
     this.button('Cook', 18, 16, () => this.cookingPanel());
     this.lamp(72, 16);
     this.button('⚙', 84, 16, () => this.settingsPanel()).setAttribute('aria-label', 'Oven settings');
     if (cooking && this.config.ge_home_controls === true) {
       this.button('Turn off', 50, 84, () => this.confirm('Turn oven off?', 'This stops the current cooking cycle.', () => {
         this.send('oven', 'set_operation_mode', { operation_mode: 'off' });
-      }), { className: 'danger' });
+      }), { modifiers: ['danger'] });
     }
   }
 
   cookingPanel() {
     const attrs = this.state('oven')?.attributes || {};
-    const current = attrs.operation_mode;
+    const current = attrs.operation_mode ?? '';
     const modes = (attrs.operation_list ?? []).filter((mode) => mode !== 'off');
     const cooking = modes.includes(current);
     const unit = this.home?.config?.unit_system?.temperature;
@@ -313,7 +370,7 @@ class OvenCard extends ApplianceCard {
     temp.type = 'number';
     temp.step = '1';
     const target = numberValue(attrs.temperature);
-    temp.value = this.draftTemperature ?? (cooking && target != null ? Math.round(unit === '°C' ? target * 9 / 5 + 32 : target) : 350);
+    temp.value = this.draftTemperature ?? String(cooking && target != null ? Math.round(unit === '°C' ? target * 9 / 5 + 32 : target) : 350);
     const tempLabel = node('label', 'Temperature (°F)');
     tempLabel.append(temp);
     const converted = node('p', dualTemperature(temp.value, '°F'));
@@ -368,7 +425,7 @@ class OvenCard extends ApplianceCard {
   }
 
   settingsPanel() {
-    const settings = [['convection', 'Convection conversion'], ['sound', 'Sound level'], ['tone', 'End tone'], ['clock', 'Clock format']];
+    const settings = [['convection', 'Convection conversion'], ['sound', 'Sound level'], ['tone', 'End tone'], ['clock', 'Clock format']] as const;
     const rows = settings.filter(([key]) => this.config[key]).map(([key, title]) => {
       const button = node('button', title);
       button.type = 'button';
@@ -383,7 +440,7 @@ const cards = [
   ['kitchen-cooktop-card', CooktopCard, 'Top-down cooktop with configurable zones and residual-heat indicators.'],
   ['kitchen-microwave-card', MicrowaveCard, 'Microwave door, live countdown and accessory controls.'],
   ['kitchen-wall-oven-card', OvenCard, 'Wall oven with dual-unit temperatures and optional GE Home controls.'],
-];
+] as const;
 if (typeof window !== 'undefined') {
   window.customCards ??= [];
   for (const [type, card, description] of cards) {
