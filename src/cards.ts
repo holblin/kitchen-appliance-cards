@@ -24,6 +24,23 @@ const field = (name: EntityKey, domain: string | string[], label: string): Field
 const form = (fields: Field[]) =>
   ({ schema: [{ name: 'name', selector: { text: {} } }, ...fields], computeLabel: (entry: Field) => entry.label || 'Card name' });
 
+const accessoryIcons = {
+  light: 'M9 18h6m-5 4h4m-5-7c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7',
+  vent: 'M12 9V5a2 2 0 1 0-4 0c0 2 2 4 4 4Zm3 3h4a2 2 0 1 0 0-4c-2 0-4 2-4 4Zm-3 3v4a2 2 0 1 0 4 0c0-2-2-4-4-4Zm-3-3H5a2 2 0 1 0 0 4c2 0 4-2 4-4Zm6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+};
+
+function addAccessoryIcon(button: HTMLButtonElement, name: keyof typeof accessoryIcons) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.classList.add('appliance-card__accessory-icon');
+  const path = document.createElementNS(icon.namespaceURI, 'path');
+  path.setAttribute('d', accessoryIcons[name]);
+  icon.append(path);
+  button.classList.add('appliance-card__control--with-icon');
+  button.prepend(icon);
+}
+
 const cooktopZones = [
   ['zone_1', 'hot_1', 'Left rear Flex', 22.5, 29],
   ['zone_2', 'hot_2', 'Left front Flex', 22.5, 63],
@@ -193,14 +210,14 @@ abstract class ApplianceCard extends HTMLElement {
     this.open(title, [node('p', description), accept]);
   }
 
-  lamp(x: number, y: number) {
+  lamp(x: number, y: number, withIcon = false) {
     const key = this.config.lamp_level ? 'lamp_level' : 'lamp';
     if (!this.config[key]) return;
     const state = this.state(key);
     const levels: Record<string, string> = { off: '0%', low: '50%', high: '100%' };
     const on = !['off', 'Off'].includes(state?.state ?? '');
     const level = key === 'lamp_level' ? levels[state?.state ?? ''] : on ? 'On' : 'Off';
-    this.button(`Light ${available(state) ? level || '—' : '—'}`, x, y, () => {
+    const button = this.button(`Light ${available(state) ? level || '—' : '—'}`, x, y, () => {
       const latest = this.state(key);
       if (key === 'lamp_level') {
         const option = nextLampLevel(latest);
@@ -212,16 +229,18 @@ abstract class ApplianceCard extends HTMLElement {
         this.send(key, 'toggle');
       }
     }, { disabled: !available(state) });
+    if (withIcon) addAccessoryIcon(button, 'light');
   }
 
-  vent(x: number, y: number) {
+  vent(x: number, y: number, withIcon = false) {
     if (!this.config.fan) return;
     const state = this.state('fan');
     const speed = state?.state === 'off' ? 0 : numberValue(state?.attributes?.percentage);
-    this.button(`Vent ${speed == null ? '—' : `${speed}%`}`, x, y, () => {
+    const button = this.button(`Vent ${speed == null ? '—' : `${speed}%`}`, x, y, () => {
       const percentage = nextFanSpeed(this.state('fan'));
       if (percentage != null) this.send('fan', 'set_percentage', { percentage });
     }, { disabled: nextFanSpeed(state) == null });
+    if (withIcon) addAccessoryIcon(button, 'vent');
   }
 }
 
@@ -255,8 +274,8 @@ class CooktopCard extends ApplianceCard {
       const value = available(state) ? (this.home?.formatEntityState?.(state) ?? state.state) : '—';
       this.button(`${label} · ${value}`, x, 89, () => this.info(key));
     }
-    this.lamp(79, 25);
-    this.vent(79, 38);
+    this.lamp(79, 25, true);
+    this.vent(79, 38, true);
   }
 }
 

@@ -1,27 +1,38 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
+import type { HomeAssistant } from '../src/types.ts';
+import { lampAndVent, simulate, simulatorParameters, stateNumber } from './simulator.ts';
 
 interface MicrowaveArgs extends ApplianceArgs {
   countdownSeconds: number | null;
 }
 
+const finishAt = (seconds: number) => state(new Date(Date.now() + seconds * 1000).toISOString());
+const secondsRemaining = (states: HomeAssistant['states']) => Math.max(0, Math.ceil((Date.parse(states['sensor.finish']?.state ?? '') - Date.now()) / 1000)) || 0;
+
+function stopCycle(args: MicrowaveArgs) {
+  const { machine, finish, power } = args.bindings;
+  return (states: HomeAssistant['states'], domain: string, service: string) => {
+    if (domain === 'button' && service === 'press') {
+      if (machine) states[machine] = state('idle');
+      if (finish) states[finish] = state('unknown');
+      if (power) states[power] = state('0', states[power]?.attributes);
+      states['sensor.paused_seconds'] = state('0');
+    }
+  };
+}
+
 const meta = {
   title: 'Appliances/Microwave',
   render: (args) => {
-    const { finish, machine, power } = args.bindings;
+    const { finish } = args.bindings;
     const entities = { ...args.entities };
     if (finish && args.countdownSeconds != null) {
-      entities[finish] = state(new Date(Date.now() + args.countdownSeconds * 1000).toISOString());
+      entities[finish] = finishAt(args.countdownSeconds);
     }
     return applianceFixture('kitchen-microwave-card', { ...args, entities }, {
-      apply(states, domain, service) {
-        if (domain === 'button' && service === 'press') {
-          if (machine) states[machine] = state('idle');
-          if (finish) states[finish] = state('unknown');
-          if (power) states[power] = state('0', states[power]?.attributes);
-        }
-      },
+      apply: stopCycle(args),
     });
   },
   argTypes: {
@@ -46,6 +57,63 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<MicrowaveArgs>;
+
+export const Simulator: Story = {
+  parameters: simulatorParameters,
+  render: (args) => simulate('kitchen-microwave-card', {
+    ...args,
+    entities: { ...args.entities, 'sensor.finish': finishAt(args.countdownSeconds ?? 125), 'sensor.paused_seconds': state('125') },
+  }, [
+    {
+      label: 'Door and cooking',
+      fields: [
+        {
+          label: 'Door',
+          options: [['off', 'Closed'], ['on', 'Open']],
+          read: (states) => states['binary_sensor.door']?.state ?? 'off',
+          write(value, states) {
+            return {
+              'binary_sensor.door': state(value),
+              ...(value === 'on' && states['sensor.cycle']?.state === 'cooking' ? {
+                'sensor.cycle': state('paused'),
+                'sensor.paused_seconds': state(String(secondsRemaining(states))),
+                'sensor.finish': state('unknown'),
+              } : {}),
+            };
+          },
+        },
+        {
+          label: 'Cooking state',
+          options: [['idle', 'Idle'], ['cooking', 'Cooking'], ['paused', 'Paused']],
+          isOptionDisabled: (value, states) => value === 'cooking' && states['binary_sensor.door']?.state === 'on',
+          read: (states) => states['sensor.cycle']?.state ?? 'idle',
+          write(value, states) {
+            const current = states['sensor.cycle']?.state;
+            const remaining = current === 'cooking' ? secondsRemaining(states) : Number(states['sensor.paused_seconds']?.state ?? 0);
+            return {
+              'sensor.cycle': state(value),
+              'sensor.finish': value === 'cooking' ? finishAt(remaining || 125) : state('unknown'),
+              'sensor.paused_seconds': state(String(value === 'idle' ? 0 : remaining)),
+            };
+          },
+        },
+        {
+          label: 'Set time left (seconds)',
+          min: 0, max: 5940,
+          read: (states) => states['sensor.cycle']?.state === 'cooking' ? String(secondsRemaining(states)) : states['sensor.paused_seconds']?.state ?? '0',
+          write(value, states) {
+            return {
+              'sensor.paused_seconds': state(value),
+              ...(states['sensor.cycle']?.state === 'cooking' ? { 'sensor.finish': finishAt(Number(value)) } : {}),
+            };
+          },
+        },
+        stateNumber('Reported power (W)', 'sensor.power', 0, 2000),
+      ],
+    },
+    lampAndVent,
+  ], {}, { apply: stopCycle(args) }),
+};
 
 export const Playground: Story = {};
 export const Desktop: Story = { globals: desktopViewport };

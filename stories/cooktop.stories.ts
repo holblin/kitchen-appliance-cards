@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
+import { duration } from '../src/logic.ts';
+import { entityField, lampAndVent, onOff, simulate, simulatorParameters } from './simulator.ts';
+import type { SimulatorGroup } from './simulator.ts';
 
 const meta = {
   title: 'Appliances/Cooktop',
@@ -30,6 +33,53 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<ApplianceArgs>;
+
+const zones = [
+  ['Left rear Flex', 'sensor.rear_left', 'binary_sensor.rear_left_hot'],
+  ['Left front Flex', 'sensor.front_left', 'binary_sensor.front_left_hot'],
+  ['Center', 'sensor.center', 'binary_sensor.center_hot'],
+  ['Right front', 'sensor.front_right', 'binary_sensor.front_right_hot'],
+] as const;
+
+export const Simulator: Story = {
+  parameters: simulatorParameters,
+  render: (args) => simulate('kitchen-cooktop-card', args, [
+    ...zones.map<SimulatorGroup>(([label, power, heat]) => ({
+      label,
+      fields: [
+        {
+          label: `${label} power`,
+          options: [['0', 'Off'], ...Array.from({ length: 9 }, (_, index) => String(index + 1)), 'Boost'],
+          read: (states) => states[power]?.state === 'Off' ? '0' : states[power]?.state ?? '0',
+          write(value, states) {
+            const active = zones.some(([, id]) => !['0', 'Off'].includes((id === power ? value : states[id]?.state) ?? '0'));
+            return { [power]: state(value === '0' ? 'Off' : value), 'binary_sensor.burners': state(active ? 'on' : 'off') };
+          },
+        },
+        entityField(`${label} residual heat`, heat, [['off', 'Cool'], ['on', 'Hot']]),
+      ],
+    })),
+    {
+      label: 'Cooktop settings',
+      fields: [
+        entityField('Child lock', 'binary_sensor.lock', onOff),
+        {
+          label: 'Timer (seconds)',
+          min: 0, max: 7200,
+          read(states) {
+            const [minutes = '0', seconds = '0'] = (states['sensor.timer']?.state ?? '').split(':');
+            return String(Number(minutes) * 60 + Number(seconds));
+          },
+          write: (value) => ({ 'sensor.timer': state(duration(Number(value))) }),
+        },
+      ],
+    },
+    lampAndVent,
+  ], {
+    ...Object.fromEntries(zones.map(([label, id]) => [id, label])),
+    'binary_sensor.burners': 'Burner activity', 'binary_sensor.lock': 'Child lock', 'sensor.timer': 'Timer',
+  }),
+};
 
 export const Playground: Story = {};
 export const Desktop: Story = { globals: desktopViewport };

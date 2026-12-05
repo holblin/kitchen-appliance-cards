@@ -13,6 +13,8 @@ ha-card { display: block; overflow: hidden; }
 .appliance-card__zone-value { display: block; font-size: 1.1em; margin-top: .3em; }
 .appliance-card__control--hot { background: #562d14; border-color: #ffc589; }
 .appliance-card__control--active { border-color: #76dcef; }
+.appliance-card__control--with-icon { display: inline-flex; align-items: center; justify-content: center; gap: .32em; }
+.appliance-card__accessory-icon { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .appliance-card__indicator { width: max-content; max-width: 47%; font: 650 clamp(10px, 2.6cqw, 16px)/1.15 system-ui; }
 .appliance-card__caption { display: block; margin-top: .25em; color: #adc4d5; }
 .appliance-card__countdown { font: 700 clamp(20px, 6cqw, 42px)/1 ui-monospace, monospace; }

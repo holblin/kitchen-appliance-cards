@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
+import { entityField, fahrenheitField, onOff, simulate, simulatorParameters, stateNumber } from './simulator.ts';
 
 interface OvenArgs extends ApplianceArgs {
   homeAssistantUnit: '°F' | '°C';
@@ -12,9 +13,8 @@ const ovenAttributes = {
   operation_list: ['off', 'Bake', 'Convection Bake', 'Air Fry'],
 };
 
-const meta = {
-  title: 'Appliances/Wall oven',
-  render: (args) => applianceFixture('kitchen-wall-oven-card', args, {
+function ovenOptions(args: OvenArgs): NonNullable<Parameters<typeof applianceFixture>[2]> {
+  return {
     width: '480px',
     unit: args.homeAssistantUnit,
     apply(states, domain) {
@@ -24,7 +24,12 @@ const meta = {
       if (status && mode) states[status] = state(mode === 'off' ? 'Off' : mode);
       if (timer && mode === 'off') states[timer] = state('0');
     },
-  }),
+  };
+}
+
+const meta = {
+  title: 'Appliances/Wall oven',
+  render: (args) => applianceFixture('kitchen-wall-oven-card', args, ovenOptions(args)),
   argTypes: {
     ...commonControls,
     homeAssistantUnit: { control: 'radio', options: ['°F', '°C'] },
@@ -51,6 +56,47 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<OvenArgs>;
+
+export const Simulator: Story = {
+  parameters: simulatorParameters,
+  render: (args) => simulate('kitchen-wall-oven-card', args, [
+    {
+      label: 'Cooking',
+      fields: [
+        {
+          label: 'Oven mode',
+          options: [['off', 'Off'], 'Bake', 'Convection Bake', 'Air Fry'],
+          read: (states) => states['water_heater.oven']?.state ?? 'off',
+          write(value, states) {
+            return {
+              'water_heater.oven': state(value, { ...states['water_heater.oven']?.attributes, operation_mode: value }),
+              'sensor.oven_status': state(value === 'off' ? 'Off' : value),
+              ...(value === 'off' ? { 'sensor.cook_seconds': state('0') } : {}),
+            };
+          },
+        },
+        fahrenheitField('Cavity temperature (°F)', 'water_heater.oven', 'current_temperature'),
+        fahrenheitField('Target temperature (°F)', 'water_heater.oven', 'temperature'),
+        stateNumber('Cook time left (seconds)', 'sensor.cook_seconds', 0, 28800),
+        stateNumber('Food probe temperature (°C)', 'sensor.food_probe', 0, 200),
+        entityField('Remote Enable', 'binary_sensor.remote', onOff),
+      ],
+    },
+    {
+      label: 'Oven settings',
+      fields: [
+        entityField('Oven light', 'select.oven_light', [['Off', 'Off'], ['High', 'On']]),
+        entityField('Convection conversion', 'switch.convection', onOff),
+        entityField('Sound level', 'select.sound', ['Off', 'Low', 'High']),
+        entityField('End tone', 'select.tone', ['Off', 'On']),
+        entityField('Clock format', 'select.clock', ['12 hour', '24 hour']),
+      ],
+    },
+  ], {
+    'switch.convection': 'Convection conversion', 'select.sound': 'Sound level',
+    'select.tone': 'End tone', 'select.clock': 'Clock format',
+  }, ovenOptions(args)),
+};
 
 export const Playground: Story = {};
 export const Desktop: Story = { globals: desktopViewport };

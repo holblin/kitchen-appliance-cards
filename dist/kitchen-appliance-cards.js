@@ -108,7 +108,7 @@ var d = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 350\"><defs
 	doorOpen: _(m),
 	doorUnknown: _(h),
 	oven: _(g)
-}, y = ":host{min-width:0;display:block}ha-card{display:block;overflow:hidden}.appliance-card__heading{margin:0;padding:.65rem .9rem;font-size:1.05rem}.appliance-card__scene{isolation:isolate;color:#e9f4ff;background:#0b1118;position:relative;container-type:inline-size}.appliance-card__artwork{-webkit-user-select:none;user-select:none;pointer-events:none;width:100%;display:block}.appliance-card__artwork--overlay{position:absolute;inset:0}.appliance-card__pin{box-sizing:border-box;text-align:center;position:absolute;transform:translate(-50%,-50%)}.appliance-card__control{color:#e9f4ff;white-space:nowrap;cursor:pointer;background:#254153;border:1px solid #7998ad;border-radius:100px;min-height:30px;padding:.3em .65em;font:650 clamp(10px,2.7cqw,15px)/1.05 system-ui}.appliance-card__control:focus-visible,.appliance-card__dialog button:focus-visible{outline-offset:2px;outline:2px solid #a0e9ff}.appliance-card__control:disabled{color:#b4c1ca;opacity:.7;cursor:default}.appliance-card__control--danger{background:#552b38;border-color:#e2a6b4}.appliance-card__control--zone{white-space:normal;background:#1c2e3dcc;max-width:32%;min-height:38px}.appliance-card__zone-value{margin-top:.3em;font-size:1.1em;display:block}.appliance-card__control--hot{background:#562d14;border-color:#ffc589}.appliance-card__control--active{border-color:#76dcef}.appliance-card__indicator{width:max-content;max-width:47%;font:650 clamp(10px,2.6cqw,16px)/1.15 system-ui}.appliance-card__caption{color:#adc4d5;margin-top:.25em;display:block}.appliance-card__countdown{font:700 clamp(20px,6cqw,42px)/1 ui-monospace,monospace}.appliance-card__door-label{font-family:system-ui,sans-serif;font-size:clamp(11px,3.1cqw,19px)}.appliance-card__temperature{font-size:clamp(16px,5cqw,29px)}.appliance-card__readout-title{color:#adc4d5;text-transform:uppercase;font-size:clamp(10px,2.45cqw,15px)}.appliance-card__dialog{color:var(--primary-text-color,#edf7ff);background:var(--card-background-color,#172532);border:1px solid var(--divider-color,#617381);box-sizing:border-box;border-radius:16px;width:min(30rem,100% - 32px);max-height:82dvh;padding:18px}.appliance-card__dialog::backdrop{background:#0009}.appliance-card__dialog h3{margin:0 0 12px}.appliance-card__dialog label{gap:.3em;margin:10px 0;display:grid}.appliance-card__dialog input,.appliance-card__dialog select,.appliance-card__dialog button{color:inherit;background:var(--secondary-background-color,#2a3d50);border:1px solid var(--divider-color,#8096a9);font:inherit;border-radius:7px;padding:9px}.appliance-card__dialog button{cursor:pointer;margin:6px 6px 0 0}.appliance-card__dialog button:disabled{opacity:.55;cursor:default}.appliance-card__dialog p{margin:.5rem 0}.appliance-card__message{color:var(--error-color,#ffb4b4);margin:0;padding:.55rem .8rem}";
+}, y = ":host{min-width:0;display:block}ha-card{display:block;overflow:hidden}.appliance-card__heading{margin:0;padding:.65rem .9rem;font-size:1.05rem}.appliance-card__scene{isolation:isolate;color:#e9f4ff;background:#0b1118;position:relative;container-type:inline-size}.appliance-card__artwork{-webkit-user-select:none;user-select:none;pointer-events:none;width:100%;display:block}.appliance-card__artwork--overlay{position:absolute;inset:0}.appliance-card__pin{box-sizing:border-box;text-align:center;position:absolute;transform:translate(-50%,-50%)}.appliance-card__control{color:#e9f4ff;white-space:nowrap;cursor:pointer;background:#254153;border:1px solid #7998ad;border-radius:100px;min-height:30px;padding:.3em .65em;font:650 clamp(10px,2.7cqw,15px)/1.05 system-ui}.appliance-card__control:focus-visible,.appliance-card__dialog button:focus-visible{outline-offset:2px;outline:2px solid #a0e9ff}.appliance-card__control:disabled{color:#b4c1ca;opacity:.7;cursor:default}.appliance-card__control--danger{background:#552b38;border-color:#e2a6b4}.appliance-card__control--zone{white-space:normal;background:#1c2e3dcc;max-width:32%;min-height:38px}.appliance-card__zone-value{margin-top:.3em;font-size:1.1em;display:block}.appliance-card__control--hot{background:#562d14;border-color:#ffc589}.appliance-card__control--active{border-color:#76dcef}.appliance-card__control--with-icon{justify-content:center;align-items:center;gap:.32em;display:inline-flex}.appliance-card__accessory-icon{fill:none;stroke:currentColor;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;flex:none;width:1.2em;height:1.2em}.appliance-card__indicator{width:max-content;max-width:47%;font:650 clamp(10px,2.6cqw,16px)/1.15 system-ui}.appliance-card__caption{color:#adc4d5;margin-top:.25em;display:block}.appliance-card__countdown{font:700 clamp(20px,6cqw,42px)/1 ui-monospace,monospace}.appliance-card__door-label{font-family:system-ui,sans-serif;font-size:clamp(11px,3.1cqw,19px)}.appliance-card__temperature{font-size:clamp(16px,5cqw,29px)}.appliance-card__readout-title{color:#adc4d5;text-transform:uppercase;font-size:clamp(10px,2.45cqw,15px)}.appliance-card__dialog{color:var(--primary-text-color,#edf7ff);background:var(--card-background-color,#172532);border:1px solid var(--divider-color,#617381);box-sizing:border-box;border-radius:16px;width:min(30rem,100% - 32px);max-height:82dvh;padding:18px}.appliance-card__dialog::backdrop{background:#0009}.appliance-card__dialog h3{margin:0 0 12px}.appliance-card__dialog label{gap:.3em;margin:10px 0;display:grid}.appliance-card__dialog input,.appliance-card__dialog select,.appliance-card__dialog button{color:inherit;background:var(--secondary-background-color,#2a3d50);border:1px solid var(--divider-color,#8096a9);font:inherit;border-radius:7px;padding:9px}.appliance-card__dialog button{cursor:pointer;margin:6px 6px 0 0}.appliance-card__dialog button:disabled{opacity:.55;cursor:default}.appliance-card__dialog p{margin:.5rem 0}.appliance-card__message{color:var(--error-color,#ffb4b4);margin:0;padding:.55rem .8rem}";
 // src/cards.ts
 function b(e, t, n) {
 	let r = document.createElement(e);
@@ -124,7 +124,17 @@ var x = (e, t, n) => ({
 		selector: { text: {} }
 	}, ...e],
 	computeLabel: (e) => e.label || "Card name"
-}), C = [
+}), C = {
+	light: "M9 18h6m-5 4h4m-5-7c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7",
+	vent: "M12 9V5a2 2 0 1 0-4 0c0 2 2 4 4 4Zm3 3h4a2 2 0 1 0 0-4c-2 0-4 2-4 4Zm-3 3v4a2 2 0 1 0 4 0c0-2-2-4-4-4Zm-3-3H5a2 2 0 1 0 0 4c2 0 4-2 4-4Zm6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+};
+function w(e, t) {
+	let n = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	n.setAttribute("viewBox", "0 0 24 24"), n.setAttribute("aria-hidden", "true"), n.classList.add("appliance-card__accessory-icon");
+	let r = document.createElementNS(n.namespaceURI, "path");
+	r.setAttribute("d", C[t]), n.append(r), e.classList.add("appliance-card__control--with-icon"), e.prepend(n);
+}
+var T = [
 	[
 		"zone_1",
 		"hot_1",
@@ -153,7 +163,7 @@ var x = (e, t, n) => ({
 		81.4,
 		67
 	]
-], w = class extends HTMLElement {
+], E = class extends HTMLElement {
 	config = {};
 	home;
 	tick;
@@ -254,42 +264,42 @@ var x = (e, t, n) => ({
 			this.dialog.close(), n();
 		}), this.open(e, [b("p", t), r]);
 	}
-	lamp(e, n) {
-		let r = this.config.lamp_level ? "lamp_level" : "lamp";
-		if (!this.config[r]) return;
-		let i = this.state(r), a = {
+	lamp(e, n, r = !1) {
+		let i = this.config.lamp_level ? "lamp_level" : "lamp";
+		if (!this.config[i]) return;
+		let a = this.state(i), o = {
 			off: "0%",
 			low: "50%",
 			high: "100%"
-		}, o = !["off", "Off"].includes(i?.state ?? ""), c = r === "lamp_level" ? a[i?.state ?? ""] : o ? "On" : "Off";
-		this.button(`Light ${t(i) && c || "—"}`, e, n, () => {
-			let e = this.state(r);
-			if (r === "lamp_level") {
+		}, c = !["off", "Off"].includes(a?.state ?? ""), l = i === "lamp_level" ? o[a?.state ?? ""] : c ? "On" : "Off", u = this.button(`Light ${t(a) && l || "—"}`, e, n, () => {
+			let e = this.state(i);
+			if (i === "lamp_level") {
 				let t = s(e);
-				t && this.send(r, "select_option", { option: t });
+				t && this.send(i, "select_option", { option: t });
 			} else if (this.config.lamp?.startsWith("select.")) {
 				let t = ["off", "Off"].includes(e?.state ?? "") ? "High" : "Off";
-				e?.attributes?.options?.includes(t) && this.send(r, "select_option", { option: t });
-			} else this.send(r, "toggle");
-		}, { disabled: !t(i) });
+				e?.attributes?.options?.includes(t) && this.send(i, "select_option", { option: t });
+			} else this.send(i, "toggle");
+		}, { disabled: !t(a) });
+		r && w(u, "light");
 	}
-	vent(e, t) {
+	vent(e, t, r = !1) {
 		if (!this.config.fan) return;
-		let r = this.state("fan"), i = r?.state === "off" ? 0 : n(r?.attributes?.percentage);
-		this.button(`Vent ${i == null ? "—" : `${i}%`}`, e, t, () => {
+		let i = this.state("fan"), a = i?.state === "off" ? 0 : n(i?.attributes?.percentage), s = this.button(`Vent ${a == null ? "—" : `${a}%`}`, e, t, () => {
 			let e = o(this.state("fan"));
 			e != null && this.send("fan", "set_percentage", { percentage: e });
-		}, { disabled: o(r) == null });
+		}, { disabled: o(i) == null });
+		r && w(s, "vent");
 	}
-}, T = [
+}, D = [
 	[
 		"kitchen-cooktop-card",
-		class e extends w {
+		class e extends E {
 			static label = "Cooktop";
 			label = e.label;
 			static getConfigForm() {
 				return S([
-					...C.flatMap(([e, t, n]) => [x(e, "sensor", `${n} power`), x(t, "binary_sensor", `${n} residual heat`)]),
+					...T.flatMap(([e, t, n]) => [x(e, "sensor", `${n} power`), x(t, "binary_sensor", `${n} residual heat`)]),
 					x("activity", "binary_sensor", "Burner activity"),
 					x("lock", "binary_sensor", "Child lock"),
 					x("timer", "sensor", "Timer"),
@@ -299,7 +309,7 @@ var x = (e, t, n) => ({
 				]);
 			}
 			draw() {
-				this.image("cooktop"), C.forEach(([e, n, r, i, a]) => {
+				this.image("cooktop"), T.forEach(([e, n, r, i, a]) => {
 					let o = this.state(n)?.state === "on", s = this.state(e), c = t(s) && ![
 						"off",
 						"0",
@@ -331,14 +341,14 @@ var x = (e, t, n) => ({
 					let i = this.state(e), a = t(i) ? this.home?.formatEntityState?.(i) ?? i.state : "—";
 					this.button(`${n} · ${a}`, r, 89, () => this.info(e));
 				}
-				this.lamp(79, 25), this.vent(79, 38);
+				this.lamp(79, 25, !0), this.vent(79, 38, !0);
 			}
 		},
 		"Top-down cooktop with configurable zones and residual-heat indicators."
 	],
 	[
 		"kitchen-microwave-card",
-		class e extends w {
+		class e extends E {
 			static label = "Microwave";
 			label = e.label;
 			static getConfigForm() {
@@ -397,7 +407,7 @@ var x = (e, t, n) => ({
 	],
 	[
 		"kitchen-wall-oven-card",
-		class e extends w {
+		class e extends E {
 			static label = "Wall oven";
 			label = e.label;
 			draftTemperature;
@@ -509,7 +519,7 @@ var x = (e, t, n) => ({
 ];
 if (typeof window < "u") {
 	window.customCards ??= [];
-	for (let [e, t, n] of T) customElements.get(e) || (customElements.define(e, t), window.customCards.push({
+	for (let [e, t, n] of D) customElements.get(e) || (customElements.define(e, t), window.customCards.push({
 		type: e,
 		name: `Kitchen · ${t.label}`,
 		description: n,

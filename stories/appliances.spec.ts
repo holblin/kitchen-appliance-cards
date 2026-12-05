@@ -6,6 +6,60 @@ import type { CountdownConfig } from '../src/layout-countdown.ts';
 const story = (page: Page, id: string) => page.goto(`iframe.html?id=appliances-${id}&viewMode=story`);
 const output = (page: Page) => page.getByRole('log', { name: 'Home Assistant output' });
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm', exact: true }).click();
+const activity = (page: Page) => page.getByRole('log', { name: 'Appliance activity' });
+
+test('cooktop simulator edits the zones and keeps its icon controls in sync', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await story(page, 'cooktop--simulator');
+  await page.getByLabel('Center power').selectOption('Boost');
+  await page.getByLabel('Center residual heat').selectOption('on');
+  await expect(page.getByRole('button', { name: /Center.*Boost.*Hot/ })).toBeVisible();
+  await page.getByLabel('Timer (seconds)').fill('60');
+  await page.getByLabel('Timer (seconds)').press('Tab');
+  await expect(page.getByRole('button', { name: 'Timer · 01:00' })).toBeVisible();
+  const vent = page.getByRole('button', { name: 'Vent 0%' });
+  await expect(vent.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await vent.click();
+  await expect(page.getByLabel('Vent speed')).toHaveValue('100');
+  await expect(activity(page)).toContainText('Vent set to 100%.');
+  const light = page.getByRole('button', { name: 'Light 0%' });
+  await expect(light.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await light.click();
+  await expect(page.getByLabel('Work light level')).toHaveValue('high');
+});
+
+test('microwave simulator pauses on door open and updates its controls after Stop', async ({ page }) => {
+  await story(page, 'microwave--simulator');
+  const door = page.getByRole('combobox', { name: 'Door', exact: true });
+  await door.selectOption('on');
+  await expect(page.getByText('Door open', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Cooking state')).toHaveValue('paused');
+  await expect(page.getByRole('option', { name: 'Cooking', exact: true })).toBeDisabled();
+  await door.selectOption('off');
+  await expect(page.locator('.appliance-card__door-label')).toHaveText('Paused');
+  await page.getByLabel('Time left (seconds)').fill('75');
+  await page.getByLabel('Time left (seconds)').press('Tab');
+  await page.getByLabel('Cooking state').selectOption('cooking');
+  await expect(page.locator('.appliance-card__countdown')).toHaveText(/^01:1[345]$/);
+  await page.getByRole('button', { name: /Stop/ }).click();
+  await confirm(page);
+  await expect(page.getByLabel('Cooking state')).toHaveValue('idle');
+  await expect(activity(page)).toContainText('Microwave stopped.');
+});
+
+test('oven simulator updates readouts, honors Remote Enable and reflects light actions', async ({ page }) => {
+  await story(page, 'wall-oven--simulator');
+  await page.getByLabel('Cavity temperature (°F)').fill('212');
+  await page.getByLabel('Cavity temperature (°F)').press('Tab');
+  await expect(page.getByText('212°F / 100°C')).toBeVisible();
+  await page.getByLabel('Remote Enable').selectOption('off');
+  await page.getByRole('button', { name: 'Cook', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Apply temperature' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Light Off' }).click();
+  await expect(page.getByLabel('Oven light')).toHaveValue('High');
+  await expect(activity(page)).toContainText('Light turned on.');
+});
 
 test('cooktop zones and status request details, and accessories cycle through their values', async ({ page }) => {
   await story(page, 'cooktop--playground');

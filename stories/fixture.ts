@@ -23,9 +23,17 @@ interface FixtureOptions {
   unit?: string;
   width?: string;
   apply?: (states: HomeAssistant['states'], domain: string, service: string, data: Record<string, unknown>) => void;
+  describe?: {
+    action(service: string, data: Record<string, unknown>): string;
+    details(id: string, states: HomeAssistant['states']): string;
+  };
 }
 
 export function applianceFixture(tag: ApplianceTag, args: ApplianceArgs, options: FixtureOptions = {}) {
+  return mountAppliance(tag, args, options).preview;
+}
+
+export function mountAppliance(tag: ApplianceTag, args: ApplianceArgs, options: FixtureOptions = {}) {
   const preview = document.createElement('main');
   preview.className = 'appliance-preview';
   if (options.width) preview.style.setProperty('--preview-card-width', options.width);
@@ -34,23 +42,30 @@ export function applianceFixture(tag: ApplianceTag, args: ApplianceArgs, options
   const activity = document.createElement('section');
   activity.className = 'appliance-preview__activity';
   const label = document.createElement('strong');
-  label.textContent = 'Home Assistant output';
+  label.textContent = options.describe ? 'Appliance activity' : 'Home Assistant output';
   const log = document.createElement('pre');
   log.className = 'appliance-preview__log';
-  log.setAttribute('aria-label', 'Home Assistant output');
+  log.setAttribute('aria-label', label.textContent);
   log.setAttribute('role', 'log');
-  log.textContent = 'Use a control to see its output.';
+  log.textContent = options.describe ? 'Use a control on the appliance to see what it does.' : 'Use a control to see its output.';
   activity.append(label, log);
   preview.append(card, activity);
 
   const states = structuredClone(args.entities);
+  const listeners: Array<() => void> = [];
+  const refresh = () => {
+    card.hass = hass;
+    listeners.forEach((listener) => listener());
+  };
   const events: string[] = [];
   const record = (output: string) => {
     events.push(output);
     log.textContent = events.join('\n');
   };
   preview.addEventListener('hass-more-info', (event) => {
-    if (event instanceof CustomEvent) record(`hass-more-info ${JSON.stringify(event.detail)}`);
+    if (event instanceof CustomEvent) {
+      record(options.describe?.details(event.detail.entityId, states) ?? `hass-more-info ${JSON.stringify(event.detail)}`);
+    }
   });
 
   const hass: HomeAssistant = {
@@ -58,7 +73,7 @@ export function applianceFixture(tag: ApplianceTag, args: ApplianceArgs, options
     config: { unit_system: { temperature: options.unit } },
     formatEntityState: (item) => item.state,
     async callService(domain, service, data, { entity_id }) {
-      record(`${domain}.${service} ${JSON.stringify({ entity_id, ...data })}`);
+      record(options.describe?.action(service, data) ?? `${domain}.${service} ${JSON.stringify({ entity_id, ...data })}`);
       if (args.serviceError) throw new Error('Simulated Home Assistant service error.');
 
       const previous = states[entity_id];
@@ -89,11 +104,19 @@ export function applianceFixture(tag: ApplianceTag, args: ApplianceArgs, options
       }
       states[entity_id] = state(value, attributes);
       options.apply?.(states, domain, service, data);
-      card.hass = hass;
+      refresh();
     },
   };
 
   card.setConfig(args.bindings);
   card.hass = hass;
-  return preview;
+  return {
+    preview,
+    states,
+    update(changes: Record<string, EntityState>) {
+      Object.assign(states, changes);
+      refresh();
+    },
+    subscribe(listener: () => void) { listeners.push(listener); },
+  };
 }
