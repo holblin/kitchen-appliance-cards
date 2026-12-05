@@ -56,7 +56,7 @@
 }
 
 .appliance-simulator__field select,
-.appliance-simulator__field input {
+.appliance-simulator__field input[type="number"] {
   box-sizing: border-box;
   width: 100%;
   min-height: 36px;
@@ -67,4 +67,63 @@
   color: inherit;
   color-scheme: dark;
   font: inherit;
+}
+
+.appliance-simulator__field input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: #8bd5f2;
+}
+
+.appliance-simulator__field--switch {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.appliance-simulator__field--switch .appliance-simulator__label {
+  grid-column: 1 / -1;
+}
+
+.appliance-simulator__field--switch input {
+  appearance: none;
+  grid-column: 1;
+  box-sizing: border-box;
+  width: 42px;
+  height: 24px;
+  margin: 6px 0;
+  padding: 3px;
+  border: 1px solid #8096a9;
+  border-radius: 20px;
+  background: #273d50;
+}
+
+.appliance-simulator__field--switch input::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d9e6f0;
+  content: "";
+}
+
+.appliance-simulator__field--switch input:checked {
+  border-color: #8bd5f2;
+  background: #28627b;
+}
+
+.appliance-simulator__field--switch input:checked::before {
+  margin-inline-start: 18px;
+}
+
+.appliance-simulator__field input:focus-visible,
+.appliance-simulator__field select:focus-visible {
+  outline: 2px solid #a0e9ff;
+  outline-offset: 3px;
+}
+
+.appliance-simulator__value {
+  color: #bdd3e4;
+  font-variant-numeric: tabular-nums;
 }

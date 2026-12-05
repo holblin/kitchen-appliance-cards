@@ -8,11 +8,24 @@ const output = (page: Page) => page.getByRole('log', { name: 'Home Assistant out
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm', exact: true }).click();
 const activity = (page: Page) => page.getByRole('log', { name: 'Appliance activity' });
 
+test('Storybook opens the appliance controls on Desktop and shows entity mapping only in Integration', async ({ page }) => {
+  await page.goto('./?path=/story/appliances-cooktop--desktop');
+  const preview = page.frameLocator('#storybook-preview-iframe');
+  await expect(preview.getByRole('slider', { name: 'Center power' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit bindings as JSON' })).toBeHidden();
+
+  await page.getByRole('row', { name: 'Home Assistant Integration', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit bindings as JSON' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit entities as JSON' })).toBeVisible();
+});
+
 test('cooktop simulator edits the zones and keeps its icon controls in sync', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await story(page, 'cooktop--simulator');
-  await page.getByLabel('Center power').selectOption('Boost');
-  await page.getByLabel('Center residual heat').selectOption('on');
+  await story(page, 'cooktop--desktop');
+  const centerPower = page.getByRole('slider', { name: 'Center power' });
+  await centerPower.press('End');
+  await expect(centerPower).toHaveAttribute('aria-valuetext', 'Boost');
+  await page.getByRole('switch', { name: 'Center residual heat' }).check();
   await expect(page.getByRole('button', { name: /Center.*Boost.*Hot/ })).toBeVisible();
   await page.getByLabel('Timer (seconds)').fill('60');
   await page.getByLabel('Timer (seconds)').press('Tab');
@@ -25,17 +38,17 @@ test('cooktop simulator edits the zones and keeps its icon controls in sync', as
   const light = page.getByRole('button', { name: 'Light 0%' });
   await expect(light.locator('svg[aria-hidden="true"]')).toBeVisible();
   await light.click();
-  await expect(page.getByLabel('Work light level')).toHaveValue('high');
+  await expect(page.getByRole('slider', { name: 'Work light level' })).toHaveValue('100');
 });
 
 test('microwave simulator pauses on door open and updates its controls after Stop', async ({ page }) => {
-  await story(page, 'microwave--simulator');
-  const door = page.getByRole('combobox', { name: 'Door', exact: true });
-  await door.selectOption('on');
+  await story(page, 'microwave--mobile');
+  const door = page.getByRole('switch', { name: 'Door', exact: true });
+  await door.check();
   await expect(page.getByText('Door open', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Cooking state')).toHaveValue('paused');
   await expect(page.getByRole('option', { name: 'Cooking', exact: true })).toBeDisabled();
-  await door.selectOption('off');
+  await door.uncheck();
   await expect(page.locator('.appliance-card__door-label')).toHaveText('Paused');
   await page.getByLabel('Time left (seconds)').fill('75');
   await page.getByLabel('Time left (seconds)').press('Tab');
@@ -48,21 +61,20 @@ test('microwave simulator pauses on door open and updates its controls after Sto
 });
 
 test('oven simulator updates readouts, honors Remote Enable and reflects light actions', async ({ page }) => {
-  await story(page, 'wall-oven--simulator');
-  await page.getByLabel('Cavity temperature (°F)').fill('212');
-  await page.getByLabel('Cavity temperature (°F)').press('Tab');
+  await story(page, 'wall-oven--playground');
+  await page.getByRole('slider', { name: 'Cavity temperature (°F)' }).fill('212');
   await expect(page.getByText('212°F / 100°C')).toBeVisible();
-  await page.getByLabel('Remote Enable').selectOption('off');
+  await page.getByRole('switch', { name: 'Remote Enable' }).uncheck();
   await page.getByRole('button', { name: 'Cook', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Apply temperature' })).toBeDisabled();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Light Off' }).click();
-  await expect(page.getByLabel('Oven light')).toHaveValue('High');
+  await expect(page.getByRole('switch', { name: 'Oven light' })).toBeChecked();
   await expect(activity(page)).toContainText('Light turned on.');
 });
 
 test('cooktop zones and status request details, and accessories cycle through their values', async ({ page }) => {
-  await story(page, 'cooktop--playground');
+  await story(page, 'cooktop--home-assistant-integration');
   for (const [label, entity] of [
     ['Left rear Flex', 'sensor.rear_left'], ['Left front Flex', 'sensor.front_left'],
     ['Center', 'sensor.center'], ['Right front', 'sensor.front_right'],
@@ -93,7 +105,7 @@ test('cooktop zones and status request details, and accessories cycle through th
 });
 
 test('microwave shows power and a live countdown, and requires confirmation to stop', async ({ page }) => {
-  await story(page, 'microwave--playground');
+  await story(page, 'microwave--home-assistant-integration');
   await expect(page.getByText('Power · 900 W')).toBeVisible();
   const clock = page.locator('.appliance-card__countdown');
   await expect(clock).toHaveText(/^02:\d\d$/);
@@ -117,12 +129,12 @@ test('microwave shows power and a live countdown, and requires confirmation to s
     ['missing-door-sensor', 'Door unavailable'],
   ]) {
     await story(page, `microwave--${scenario}`);
-    await expect(page.getByText(display, { exact: true }).first()).toBeVisible();
+    await expect(page.locator('kitchen-microwave-card').getByText(display, { exact: true }).first()).toBeVisible();
   }
 });
 
 test('wall oven changes temperature and mode, displays settings and stops with confirmation', async ({ page }) => {
-  await story(page, 'wall-oven--playground');
+  await story(page, 'wall-oven--home-assistant-integration');
   await expect(page.getByText('329°F / 165°C')).toBeVisible();
   await expect(page.getByText('Cook time left · 09:12')).toBeVisible();
   await page.getByRole('button', { name: 'Light Off' }).click();
@@ -167,7 +179,7 @@ test('wall oven respects Remote Enable and allows Bake from idle', async ({ page
   await page.getByLabel('Cooking mode').selectOption('Bake');
   await page.getByRole('button', { name: 'Start Bake' }).click();
   await confirm(page);
-  await expect(output(page)).toContainText('water_heater.set_temperature');
+  await expect(activity(page)).toContainText('Oven target set to 350°F / 177°C.');
 });
 
 for (const [name, tag, label] of [
@@ -181,6 +193,9 @@ for (const [name, tag, label] of [
       await story(page, `${name}--${viewport}`);
       const card = page.locator(tag);
       await expect(card.getByRole('heading', { name: label })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Appliance controls' })).toBeVisible();
+      await expect(page.getByRole('slider').first()).toBeVisible();
+      await expect(page.getByRole('switch').first()).toBeVisible();
       await expect(card.locator('img').first()).toHaveJSProperty('complete', true);
       const bounds = await card.boundingBox();
       expect(bounds).not.toBeNull();

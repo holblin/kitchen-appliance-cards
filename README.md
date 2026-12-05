@@ -108,9 +108,9 @@ For compatible GE Home ovens, the card can start Bake at the chosen temperature,
 
 ## Development
 
-[Open Storybook](https://holblin.github.io/kitchen-appliance-cards/) to try the cooktop, microwave, and wall oven. Each **Simulator** story has labeled controls below the appliance for changing its state. The controls and widget stay in sync, and **Appliance activity** shows what the widget does. Use the viewport picker to try phone and desktop widths. The simulators run in the browser with sample data.
+[Open Storybook](https://holblin.github.io/kitchen-appliance-cards/) and pick an appliance. **Simulator**, **Playground**, **Desktop**, and **Mobile** show labeled controls directly below the card. Drag the sliders, flip switches, and choose modes to try the controls. The fields and card stay in sync, and **Appliance activity** shows what the card did. The previews run in your browser with sample data.
 
-The **Playground**, **Mobile**, and **Desktop** stories expose Home Assistant inputs for integration testing. In **Controls**, edit **Bindings** to change the card configuration and **Entities** to change simulated states and attributes. **Home Assistant output** shows service calls and entity-detail events sent to a local mock.
+Use the separate **Home Assistant Integration** story under each appliance to test entity bindings, inspect simulated states, or review service calls.
 
 Use Node.js 24 to develop locally.
 

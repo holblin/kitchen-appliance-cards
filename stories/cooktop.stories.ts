@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
+import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
 import { duration } from '../src/logic.ts';
-import { entityField, lampAndVent, onOff, simulate, simulatorParameters } from './simulator.ts';
+import { entitySwitch, lampAndVent, simulate, simulatorParameters } from './simulator.ts';
 import type { SimulatorGroup } from './simulator.ts';
 
 const meta = {
@@ -49,20 +49,24 @@ export const Simulator: Story = {
       fields: [
         {
           label: `${label} power`,
-          options: [['0', 'Off'], ...Array.from({ length: 9 }, (_, index) => String(index + 1)), 'Boost'],
-          read: (states) => states[power]?.state === 'Off' ? '0' : states[power]?.state ?? '0',
+          min: 0, max: 10,
+          slider: { format: (value) => value === '10' ? 'Boost' : value === '0' ? 'Off' : value },
+          read(states) {
+            const level = states[power]?.state;
+            return level === 'Boost' ? '10' : level === 'Off' ? '0' : level ?? '0';
+          },
           write(value, states) {
             const active = zones.some(([, id]) => !['0', 'Off'].includes((id === power ? value : states[id]?.state) ?? '0'));
-            return { [power]: state(value === '0' ? 'Off' : value), 'binary_sensor.burners': state(active ? 'on' : 'off') };
+            return { [power]: state(value === '10' ? 'Boost' : value === '0' ? 'Off' : value), 'binary_sensor.burners': state(active ? 'on' : 'off') };
           },
         },
-        entityField(`${label} residual heat`, heat, [['off', 'Cool'], ['on', 'Hot']]),
+        entitySwitch(`${label} residual heat`, heat, ['off', 'on'], ['Cool', 'Hot']),
       ],
     })),
     {
       label: 'Cooktop settings',
       fields: [
-        entityField('Child lock', 'binary_sensor.lock', onOff),
+        entitySwitch('Child lock', 'binary_sensor.lock'),
         {
           label: 'Timer (seconds)',
           min: 0, max: 7200,
@@ -81,13 +85,16 @@ export const Simulator: Story = {
   }),
 };
 
-export const Playground: Story = {};
-export const Desktop: Story = { globals: desktopViewport };
-export const Mobile: Story = { globals: mobileViewport };
+export const Playground: Story = { ...Simulator };
+export const Desktop: Story = { ...Simulator, globals: desktopViewport };
+export const Mobile: Story = { ...Simulator, globals: mobileViewport };
+export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
 export const LightEntity: Story = {
+  parameters: simulatorParameters,
   args: { bindings: { ...meta.args.bindings, lamp_level: undefined, lamp: 'light.work_light' } },
 };
 export const UnavailableAccessories: Story = {
+  parameters: simulatorParameters,
   args: {
     entities: { ...meta.args.entities, 'select.work_light': state('unavailable'), 'fan.vent': state('unavailable') },
   },

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
+import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
-import { entityField, fahrenheitField, onOff, simulate, simulatorParameters, stateNumber } from './simulator.ts';
+import { entityField, entitySwitch, fahrenheitField, simulate, simulatorParameters, stateNumber } from './simulator.ts';
 
 interface OvenArgs extends ApplianceArgs {
   homeAssistantUnit: '°F' | '°C';
@@ -75,20 +75,20 @@ export const Simulator: Story = {
             };
           },
         },
-        fahrenheitField('Cavity temperature (°F)', 'water_heater.oven', 'current_temperature'),
-        fahrenheitField('Target temperature (°F)', 'water_heater.oven', 'temperature'),
+        fahrenheitField('Cavity temperature (°F)', 'water_heater.oven', 'current_temperature', args.homeAssistantUnit),
+        fahrenheitField('Target temperature (°F)', 'water_heater.oven', 'temperature', args.homeAssistantUnit),
         stateNumber('Cook time left (seconds)', 'sensor.cook_seconds', 0, 28800),
         stateNumber('Food probe temperature (°C)', 'sensor.food_probe', 0, 200),
-        entityField('Remote Enable', 'binary_sensor.remote', onOff),
+        entitySwitch('Remote Enable', 'binary_sensor.remote'),
       ],
     },
     {
       label: 'Oven settings',
       fields: [
-        entityField('Oven light', 'select.oven_light', [['Off', 'Off'], ['High', 'On']]),
-        entityField('Convection conversion', 'switch.convection', onOff),
+        entitySwitch('Oven light', 'select.oven_light', ['Off', 'High']),
+        entitySwitch('Convection conversion', 'switch.convection'),
         entityField('Sound level', 'select.sound', ['Off', 'Low', 'High']),
-        entityField('End tone', 'select.tone', ['Off', 'On']),
+        entitySwitch('End tone', 'select.tone', ['Off', 'On']),
         entityField('Clock format', 'select.clock', ['12 hour', '24 hour']),
       ],
     },
@@ -98,11 +98,13 @@ export const Simulator: Story = {
   }, ovenOptions(args)),
 };
 
-export const Playground: Story = {};
-export const Desktop: Story = { globals: desktopViewport };
-export const Mobile: Story = { globals: mobileViewport };
-export const RemoteDisabled: Story = { args: { entities: { ...meta.args.entities, 'binary_sensor.remote': state('off') } } };
+export const Playground: Story = { ...Simulator };
+export const Desktop: Story = { ...Simulator, globals: desktopViewport };
+export const Mobile: Story = { ...Simulator, globals: mobileViewport };
+export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
+export const RemoteDisabled: Story = { ...Simulator, args: { entities: { ...meta.args.entities, 'binary_sensor.remote': state('off') } } };
 export const Idle: Story = {
+  ...Simulator,
   args: { entities: {
     ...meta.args.entities,
     'water_heater.oven': state('off', { ...ovenAttributes, current_temperature: 38, operation_mode: 'off' }),
@@ -110,6 +112,7 @@ export const Idle: Story = {
   } },
 };
 export const Fahrenheit: Story = {
+  ...Simulator,
   args: {
     homeAssistantUnit: '°F',
     entities: {

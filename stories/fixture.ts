@@ -10,6 +10,7 @@ export interface ApplianceArgs {
 
 export const mobileViewport = { viewport: { value: 'mobile', isRotated: false } };
 export const desktopViewport = { viewport: { value: 'desktop', isRotated: false } };
+export const integrationParameters = { options: { showPanel: true } };
 export const state = (state: string, attributes?: EntityAttributes): EntityState =>
   attributes ? { state, attributes } : { state };
 

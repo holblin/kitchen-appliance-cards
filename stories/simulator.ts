@@ -11,30 +11,51 @@ type Field = {
 } & ({
   options: readonly (string | readonly [string, string])[];
   isOptionDisabled?: (value: string, states: States) => boolean;
-} | { min: number; max: number });
+} | {
+  toggle: readonly [off: string, on: string];
+  toggleLabels?: readonly [off: string, on: string];
+} | {
+  min: number;
+  max: number;
+  slider?: { step?: number; format(value: string): string };
+});
 export type SimulatorGroup = { label: string; fields: Field[] };
 
-export const simulatorParameters = { controls: { disable: true } };
+export const simulatorParameters = { controls: { disable: true }, options: { showPanel: false } };
 
-export const onOff = [['off', 'Off'], ['on', 'On']] as const;
 export const entityField = (label: string, id: string, options: Extract<Field, { options: unknown }>['options']): Field => ({
   label, options,
   read: (states) => states[id]?.state ?? '',
   write: (value, states) => ({ [id]: state(value, states[id]?.attributes) }),
 });
-export const stateNumber = (label: string, id: string, min: number, max: number): Field => ({
-  label, min, max,
+export const entitySwitch = (label: string, id: string, toggle: readonly [string, string] = ['off', 'on'], toggleLabels?: readonly [string, string]): Field => ({
+  label, toggle, toggleLabels,
+  read: (states) => states[id]?.state ?? toggle[0],
+  write: (value, states) => ({ [id]: state(value, states[id]?.attributes) }),
+});
+export const stateNumber = (label: string, id: string, min: number, max: number, slider?: { step?: number; format(value: string): string }): Field => ({
+  label, min, max, slider,
   read: (states) => states[id]?.state ?? '',
   write: (value, states) => ({ [id]: state(value, states[id]?.attributes) }),
 });
 
+const lightLevels = ['off', 'low', 'high'] as const;
+const percentage = (value: string) => value === '0' ? 'Off' : `${value}%`;
+
 export const lampAndVent: SimulatorGroup = {
   label: 'Light and vent',
   fields: [
-    entityField('Work light level', 'select.work_light', [['off', 'Off'], ['low', '50%'], ['high', '100%']]),
+    {
+      label: 'Work light level',
+      min: 0, max: 100, slider: { step: 50, format: percentage },
+      read: (states) => String(Math.max(0, lightLevels.findIndex((level) => level === states['select.work_light']?.state)) * 50),
+      write: (value, states) => ({
+        'select.work_light': state(lightLevels[Number(value) / 50], states['select.work_light']?.attributes),
+      }),
+    },
     {
       label: 'Vent speed',
-      options: [['0', 'Off'], ['25', '25%'], ['50', '50%'], ['75', '75%'], ['100', '100%']],
+      min: 0, max: 100, slider: { step: 25, format: percentage },
       read: (states) => String(states['fan.vent']?.attributes?.percentage ?? 0),
       write: (value) => ({ 'fan.vent': state(value === '0' ? 'off' : 'on', { percentage: Number(value) }) }),
     },
@@ -66,7 +87,7 @@ export function simulate(tag: ApplianceTag, args: ApplianceArgs, groups: Simulat
   const controls = document.createElement('section');
   controls.className = 'appliance-simulator';
   const heading = document.createElement('h3');
-  heading.textContent = 'Simulate appliance state';
+  heading.textContent = 'Appliance controls';
   controls.append(heading);
   for (const group of groups) {
     const groupElement = document.createElement('fieldset');
@@ -77,7 +98,13 @@ export function simulate(tag: ApplianceTag, args: ApplianceArgs, groups: Simulat
     for (const field of group.fields) {
       const label = document.createElement('label');
       label.className = 'appliance-simulator__field';
-      label.textContent = field.label;
+      const title = document.createElement('span');
+      title.className = 'appliance-simulator__label';
+      title.textContent = field.label;
+      label.append(title);
+      const readout = document.createElement('span');
+      readout.className = 'appliance-simulator__value';
+      readout.setAttribute('aria-hidden', 'true');
       let input: HTMLInputElement | HTMLSelectElement;
       if ('options' in field) {
         input = document.createElement('select');
@@ -87,41 +114,62 @@ export function simulate(tag: ApplianceTag, args: ApplianceArgs, groups: Simulat
         }
       } else {
         input = document.createElement('input');
-        input.type = 'number';
-        input.required = true;
-        input.min = String(field.min);
-        input.max = String(field.max);
+        if ('toggle' in field) {
+          input.type = 'checkbox';
+          input.setAttribute('role', 'switch');
+          label.classList.add('appliance-simulator__field--switch');
+        } else {
+          input.type = field.slider ? 'range' : 'number';
+          input.required = !field.slider;
+          input.min = String(field.min);
+          input.max = String(field.max);
+          input.step = String(field.slider?.step ?? 1);
+        }
       }
       const sync = () => {
-        input.value = field.read(states);
+        const value = field.read(states);
+        if (input instanceof HTMLInputElement && 'toggle' in field) {
+          input.checked = value === field.toggle[1];
+          const labels = field.toggleLabels ?? ['Off', 'On'];
+          readout.textContent = labels[Number(input.checked)];
+          return;
+        }
+        input.value = value;
+        if ('slider' in field && field.slider) {
+          readout.textContent = field.slider.format(input.value);
+          input.setAttribute('aria-valuetext', readout.textContent);
+        }
         if (input instanceof HTMLSelectElement && 'options' in field && field.isOptionDisabled) {
           for (const option of input.options) option.disabled = field.isOptionDisabled(option.value, states);
         }
       };
       sync();
       subscribe(sync);
-      input.addEventListener('change', () => {
-        if (input.checkValidity()) update(field.write(input.value, states));
+      input.addEventListener(input instanceof HTMLInputElement && input.type === 'range' ? 'input' : 'change', () => {
+        const value = input instanceof HTMLInputElement && 'toggle' in field ? field.toggle[Number(input.checked)] : input.value;
+        if (input.checkValidity()) update(field.write(value, states));
         else input.reportValidity();
       });
       label.append(input);
+      if ('toggle' in field || ('slider' in field && field.slider)) label.append(readout);
       groupElement.append(label);
     }
     controls.append(groupElement);
   }
-  preview.append(controls);
+  preview.querySelector('.appliance-preview__activity')?.before(controls);
   return preview;
 }
 
-export function fahrenheitField(label: string, id: string, attribute: 'current_temperature' | 'temperature'): Field {
+export function fahrenheitField(label: string, id: string, attribute: 'current_temperature' | 'temperature', unit: '°F' | '°C'): Field {
   return {
-    label, min: 32, max: 550,
+    label, min: 32, max: 550, slider: { format: (value) => `${value}°F` },
     read(states) {
       const temperature = numberValue(states[id]?.attributes?.[attribute]);
-      return temperature == null ? '' : String(Math.round(temperature * 9 / 5 + 32));
+      return temperature == null ? '' : String(Math.round(unit === '°C' ? temperature * 9 / 5 + 32 : temperature));
     },
     write(value, states) {
-      return { [id]: state(states[id]?.state ?? 'off', { ...states[id]?.attributes, [attribute]: (Number(value) - 32) * 5 / 9 }) };
+      const temperature = unit === '°C' ? (Number(value) - 32) * 5 / 9 : Number(value);
+      return { [id]: state(states[id]?.state ?? 'off', { ...states[id]?.attributes, [attribute]: temperature }) };
     },
   };
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { applianceFixture, commonControls, desktopViewport, mobileViewport, state } from './fixture.ts';
+import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
 import type { HomeAssistant } from '../src/types.ts';
 import { lampAndVent, simulate, simulatorParameters, stateNumber } from './simulator.ts';
@@ -10,6 +10,16 @@ interface MicrowaveArgs extends ApplianceArgs {
 
 const finishAt = (seconds: number) => state(new Date(Date.now() + seconds * 1000).toISOString());
 const secondsRemaining = (states: HomeAssistant['states']) => Math.max(0, Math.ceil((Date.parse(states['sensor.finish']?.state ?? '') - Date.now()) / 1000)) || 0;
+
+function simulatedCycle(args: MicrowaveArgs) {
+  const cycle = args.entities['sensor.cycle']?.state;
+  const seconds = cycle === 'idle' ? 0 : args.countdownSeconds ?? 0;
+  return {
+    ...args.entities,
+    'sensor.finish': cycle === 'cooking' && seconds ? finishAt(seconds) : state('unknown'),
+    'sensor.paused_seconds': state(String(seconds)),
+  };
+}
 
 function stopCycle(args: MicrowaveArgs) {
   const { machine, finish, power } = args.bindings;
@@ -62,14 +72,15 @@ export const Simulator: Story = {
   parameters: simulatorParameters,
   render: (args) => simulate('kitchen-microwave-card', {
     ...args,
-    entities: { ...args.entities, 'sensor.finish': finishAt(args.countdownSeconds ?? 125), 'sensor.paused_seconds': state('125') },
+    entities: simulatedCycle(args),
   }, [
     {
       label: 'Door and cooking',
       fields: [
         {
           label: 'Door',
-          options: [['off', 'Closed'], ['on', 'Open']],
+          toggle: ['off', 'on'],
+          toggleLabels: ['Closed', 'Open'],
           read: (states) => states['binary_sensor.door']?.state ?? 'off',
           write(value, states) {
             return {
@@ -108,19 +119,21 @@ export const Simulator: Story = {
             };
           },
         },
-        stateNumber('Reported power (W)', 'sensor.power', 0, 2000),
+        stateNumber('Reported power (W)', 'sensor.power', 0, 2000, { step: 50, format: (value) => `${value} W` }),
       ],
     },
     lampAndVent,
   ], {}, { apply: stopCycle(args) }),
 };
 
-export const Playground: Story = {};
-export const Desktop: Story = { globals: desktopViewport };
-export const Mobile: Story = { globals: mobileViewport };
+export const Playground: Story = { ...Simulator };
+export const Desktop: Story = { ...Simulator, globals: desktopViewport };
+export const Mobile: Story = { ...Simulator, globals: mobileViewport };
+export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
 export const DoorOpen: Story = {
+  ...Simulator,
   args: { entities: { ...meta.args.entities, 'binary_sensor.door': state('on'), 'sensor.cycle': state('idle') } },
 };
-export const Paused: Story = { args: { entities: { ...meta.args.entities, 'sensor.cycle': state('paused') } } };
-export const WaitingForFinishTime: Story = { args: { countdownSeconds: null } };
-export const MissingDoorSensor: Story = { args: { bindings: { ...meta.args.bindings, door: undefined } } };
+export const Paused: Story = { ...Simulator, args: { entities: { ...meta.args.entities, 'sensor.cycle': state('paused') } } };
+export const WaitingForFinishTime: Story = { ...Simulator, args: { countdownSeconds: null } };
+export const MissingDoorSensor: Story = { parameters: simulatorParameters, args: { bindings: { ...meta.args.bindings, door: undefined } } };
