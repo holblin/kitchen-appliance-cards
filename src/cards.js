@@ -24,14 +24,53 @@ class ApplianceCard extends HTMLElement {
     root.append(this.card, this.dialog);
   }
 
-  setConfig(config) { this.config = config; this.refresh(true); }
-  set hass(value) { this.home = value; this.refresh(); }
+  setConfig(config) {
+    if (config.picture_elements && config.picture_elements.type !== 'picture-elements') {
+      throw new Error('picture_elements must be a Home Assistant picture-elements card.');
+    }
+    this.config = config;
+    if (config.picture_elements) {
+      clearTimeout(this.tick);
+      this.card.remove();
+      this.loadPictureElements(config.picture_elements);
+    } else {
+      this.picture?.remove();
+      this.picture = undefined;
+      if (!this.card.parentNode) this.shadowRoot.insertBefore(this.card, this.dialog);
+      this.refresh(true);
+    }
+  }
+
+  async loadPictureElements(config) {
+    try {
+      const helpers = await window.loadCardHelpers();
+      if (this.config.picture_elements !== config) return;
+      const picture = helpers.createCardElement(config);
+      this.picture?.remove();
+      this.picture = picture;
+      if (this.home) picture.hass = this.home;
+      this.shadowRoot.insertBefore(picture, this.dialog);
+    } catch (error) {
+      if (this.config.picture_elements !== config) return;
+      this.picture?.remove();
+      this.picture = node('ha-card', 'Could not load the appliance layout.');
+      this.shadowRoot.insertBefore(this.picture, this.dialog);
+      console.error('Kitchen Appliance Cards: failed to load picture elements', error);
+    }
+  }
+
+  set hass(value) {
+    this.home = value;
+    if (this.picture) this.picture.hass = value;
+    this.refresh();
+  }
+
   connectedCallback() { this.refresh(true); }
   disconnectedCallback() { clearTimeout(this.tick); }
-  getCardSize() { return 5; }
+  getCardSize() { return this.picture?.getCardSize?.() ?? 5; }
   state(key) { return this.home?.states?.[this.config[key]]; }
   refresh(force = false) {
-    if (!this.isConnected || !this.config) return;
+    if (!this.isConnected || !this.config || this.config.picture_elements) return;
     const signature = Object.values(this.config).filter((value) => typeof value === 'string' && this.home?.states[value]).map((id) => this.home.states[id]);
     if (!force && signature.length === this.signature?.length && signature.every((value, index) => value === this.signature[index])) return;
     this.signature = signature;

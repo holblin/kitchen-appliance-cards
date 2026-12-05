@@ -57,6 +57,53 @@ export function ovenTemperature(fahrenheit, unit, attributes) {
   return minimum != null && maximum != null && target >= minimum - 0.05 && target <= maximum + 0.05 ? target : null;
 }
 
+class KitchenLayoutCountdown extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = `
+      :host { display: block; pointer-events: none; text-align: center; }
+      .display { color: #daefff; }
+      .time { display: block; font: 700 clamp(22px, 5vw, 38px)/1.05 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+      .caption { display: block; margin-top: 4px; font: 600 12px/1.2 system-ui, sans-serif; color: #b0c8da; }
+      .caption:empty { display: none; }
+    `;
+    this.display = document.createElement('div');
+    this.display.className = 'display';
+    this.display.hidden = true;
+    this.time = document.createElement('span');
+    this.time.className = 'time';
+    this.caption = document.createElement('span');
+    this.caption.className = 'caption';
+    this.display.append(this.time, this.caption);
+    root.append(style, this.display);
+  }
+
+  setConfig(config) { this.config = config; this.update(); }
+  set hass(hass) { this.states = hass.states; this.update(); }
+  connectedCallback() { this.update(); }
+  disconnectedCallback() { clearTimeout(this.tick); }
+
+  update() {
+    clearTimeout(this.tick);
+    if (!this.isConnected || !this.config || !this.states) return;
+    const { door, machine, finish } = this.config;
+    const cycle = this.states[machine];
+    const doorState = this.states[door];
+    this.display.hidden = doorState?.state !== 'off' || !['active', 'pause', 'paused', 'cooking', 'on'].includes(cycle?.state);
+    if (this.display.hidden) return;
+    const view = microwaveDisplay(doorState, cycle, this.states[finish], Date.now());
+    this.time.textContent = view.text;
+    this.caption.textContent = view.caption ?? '';
+    if (view.delay) this.tick = setTimeout(() => this.update(), view.delay);
+  }
+}
+
+if (typeof window !== 'undefined' && !customElements.get('kitchen-microwave-layout-countdown')) {
+  customElements.define('kitchen-microwave-layout-countdown', KitchenLayoutCountdown);
+}
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;
@@ -83,14 +130,53 @@ class ApplianceCard extends HTMLElement {
     root.append(this.card, this.dialog);
   }
 
-  setConfig(config) { this.config = config; this.refresh(true); }
-  set hass(value) { this.home = value; this.refresh(); }
+  setConfig(config) {
+    if (config.picture_elements && config.picture_elements.type !== 'picture-elements') {
+      throw new Error('picture_elements must be a Home Assistant picture-elements card.');
+    }
+    this.config = config;
+    if (config.picture_elements) {
+      clearTimeout(this.tick);
+      this.card.remove();
+      this.loadPictureElements(config.picture_elements);
+    } else {
+      this.picture?.remove();
+      this.picture = undefined;
+      if (!this.card.parentNode) this.shadowRoot.insertBefore(this.card, this.dialog);
+      this.refresh(true);
+    }
+  }
+
+  async loadPictureElements(config) {
+    try {
+      const helpers = await window.loadCardHelpers();
+      if (this.config.picture_elements !== config) return;
+      const picture = helpers.createCardElement(config);
+      this.picture?.remove();
+      this.picture = picture;
+      if (this.home) picture.hass = this.home;
+      this.shadowRoot.insertBefore(picture, this.dialog);
+    } catch (error) {
+      if (this.config.picture_elements !== config) return;
+      this.picture?.remove();
+      this.picture = node('ha-card', 'Could not load the appliance layout.');
+      this.shadowRoot.insertBefore(this.picture, this.dialog);
+      console.error('Kitchen Appliance Cards: failed to load picture elements', error);
+    }
+  }
+
+  set hass(value) {
+    this.home = value;
+    if (this.picture) this.picture.hass = value;
+    this.refresh();
+  }
+
   connectedCallback() { this.refresh(true); }
   disconnectedCallback() { clearTimeout(this.tick); }
-  getCardSize() { return 5; }
+  getCardSize() { return this.picture?.getCardSize?.() ?? 5; }
   state(key) { return this.home?.states?.[this.config[key]]; }
   refresh(force = false) {
-    if (!this.isConnected || !this.config) return;
+    if (!this.isConnected || !this.config || this.config.picture_elements) return;
     const signature = Object.values(this.config).filter((value) => typeof value === 'string' && this.home?.states[value]).map((id) => this.home.states[id]);
     if (!force && signature.length === this.signature?.length && signature.every((value, index) => value === this.signature[index])) return;
     this.signature = signature;

@@ -23,6 +23,27 @@ The Samsung reference models were identified from matching LocalThings hardware 
 
 Install the [latest release](https://github.com/holblin/kitchen-appliance-cards/releases/latest) for normal use. The [`main` branch](https://github.com/holblin/kitchen-appliance-cards/tree/main) has the source and latest documentation. For manual installation, copy the release's `kitchen-appliance-cards.js` into `config/www`, add `/local/kitchen-appliance-cards.js` as a **JavaScript module** under dashboard resources, and reload the page.
 
+### Keep an existing picture-elements layout
+
+To migrate an existing appliance graphic without rebuilding it, edit the new card in YAML and put the complete existing `picture-elements` card under `picture_elements`. Keep any separate pop-ups or linked controls in the same dashboard view. Home Assistant renders the artwork and elements using their original configuration.
+
+```yaml
+type: custom:kitchen-microwave-card
+picture_elements:
+  type: picture-elements
+  image: /local/microwave.png
+  elements:
+    - type: custom:kitchen-microwave-layout-countdown
+      door: binary_sensor.microwave_door
+      machine: sensor.microwave_machine_state
+      finish: sensor.microwave_estimated_finish
+      style:
+        left: 36%
+        top: 38%
+```
+
+The `kitchen-microwave-layout-countdown` element is included in the Marketplace module. Other custom elements in an imported layout still need the dashboard resources they use.
+
 ## Cooktop
 
 | Samsung NZ30K7880US/AA | Cooktop card preview |
