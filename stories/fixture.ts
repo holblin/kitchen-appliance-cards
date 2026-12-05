@@ -53,11 +53,7 @@ export function mountAppliance(tag: ApplianceTag, args: ApplianceArgs, options: 
   preview.append(card, activity);
 
   const states = structuredClone(args.entities);
-  const listeners: Array<() => void> = [];
-  const refresh = () => {
-    card.hass = hass;
-    listeners.forEach((listener) => listener());
-  };
+  const listeners: Array<(previous: HomeAssistant['states']) => void> = [];
   const events: string[] = [];
   const record = (output: string) => {
     events.push(output);
@@ -79,6 +75,7 @@ export function mountAppliance(tag: ApplianceTag, args: ApplianceArgs, options: 
 
       const previous = states[entity_id];
       if (!previous) return;
+      const snapshot = { ...states };
       const attributes = { ...previous.attributes };
       let value = previous.state;
       switch (service) {
@@ -105,7 +102,8 @@ export function mountAppliance(tag: ApplianceTag, args: ApplianceArgs, options: 
       }
       states[entity_id] = state(value, attributes);
       options.apply?.(states, domain, service, data);
-      refresh();
+      card.hass = hass;
+      listeners.forEach((listener) => listener(snapshot));
     },
   };
 
@@ -116,8 +114,8 @@ export function mountAppliance(tag: ApplianceTag, args: ApplianceArgs, options: 
     states,
     update(changes: Record<string, EntityState>) {
       Object.assign(states, changes);
-      refresh();
+      card.hass = hass;
     },
-    subscribe(listener: () => void) { listeners.push(listener); },
+    subscribe(listener: (previous: HomeAssistant['states']) => void) { listeners.push(listener); },
   };
 }

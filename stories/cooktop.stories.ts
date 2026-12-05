@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
 import { duration } from '../src/logic.ts';
-import { entitySwitch, lampAndVent, simulate, simulatorParameters } from './simulator.ts';
+import { diagnosticParameters, entitySwitch, lampAndVent, simulatorStory } from './simulator.ts';
 import type { SimulatorGroup } from './simulator.ts';
 
 const meta = {
@@ -41,16 +41,15 @@ const zones = [
   ['Right front', 'sensor.front_right', 'binary_sensor.front_right_hot'],
 ] as const;
 
-export const Simulator: Story = {
-  parameters: simulatorParameters,
-  render: (args) => simulate('kitchen-cooktop-card', args, [
+export const Simulator: Story = simulatorStory('kitchen-cooktop-card', meta.args, [
     ...zones.map<SimulatorGroup>(([label, power, heat]) => ({
       label,
       fields: [
         {
           label: `${label} power`,
           min: 0, max: 10,
-          slider: { format: (value) => value === '10' ? 'Boost' : value === '0' ? 'Off' : value },
+          sliderStep: 1,
+          description: '0 is off and 10 is Boost.',
           read(states) {
             const level = states[power]?.state;
             return level === 'Boost' ? '10' : level === 'Off' ? '0' : level ?? '0';
@@ -60,7 +59,7 @@ export const Simulator: Story = {
             return { [power]: state(value === '10' ? 'Boost' : value === '0' ? 'Off' : value), 'binary_sensor.burners': state(active ? 'on' : 'off') };
           },
         },
-        entitySwitch(`${label} residual heat`, heat, ['off', 'on'], ['Cool', 'Hot']),
+        entitySwitch(`${label} residual heat`, heat),
       ],
     })),
     {
@@ -82,19 +81,18 @@ export const Simulator: Story = {
   ], {
     ...Object.fromEntries(zones.map(([label, id]) => [id, label])),
     'binary_sensor.burners': 'Burner activity', 'binary_sensor.lock': 'Child lock', 'sensor.timer': 'Timer',
-  }),
-};
+  });
 
 export const Playground: Story = { ...Simulator };
 export const Desktop: Story = { ...Simulator, globals: desktopViewport };
 export const Mobile: Story = { ...Simulator, globals: mobileViewport };
 export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
 export const LightEntity: Story = {
-  parameters: simulatorParameters,
+  parameters: diagnosticParameters,
   args: { bindings: { ...meta.args.bindings, lamp_level: undefined, lamp: 'light.work_light' } },
 };
 export const UnavailableAccessories: Story = {
-  parameters: simulatorParameters,
+  parameters: diagnosticParameters,
   args: {
     entities: { ...meta.args.entities, 'select.work_light': state('unavailable'), 'fan.vent': state('unavailable') },
   },

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
 import type { HomeAssistant } from '../src/types.ts';
-import { lampAndVent, simulate, simulatorParameters, stateNumber } from './simulator.ts';
+import { diagnosticParameters, lampAndVent, simulatorStory, stateNumber } from './simulator.ts';
 
 interface MicrowaveArgs extends ApplianceArgs {
   countdownSeconds: number | null;
@@ -68,19 +68,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<MicrowaveArgs>;
 
-export const Simulator: Story = {
-  parameters: simulatorParameters,
-  render: (args) => simulate('kitchen-microwave-card', {
-    ...args,
-    entities: simulatedCycle(args),
-  }, [
+const microwaveSimulator = (args: MicrowaveArgs) => simulatorStory('kitchen-microwave-card', args, [
     {
       label: 'Door and cooking',
       fields: [
         {
-          label: 'Door',
+          label: 'Door open',
           toggle: ['off', 'on'],
-          toggleLabels: ['Closed', 'Open'],
           read: (states) => states['binary_sensor.door']?.state ?? 'off',
           write(value, states) {
             return {
@@ -95,6 +89,8 @@ export const Simulator: Story = {
         },
         {
           label: 'Cooking state',
+          description: 'Close the door before switching to Cooking.',
+          if: { arg: 'door-open', truthy: false },
           options: [['idle', 'Idle'], ['cooking', 'Cooking'], ['paused', 'Paused']],
           isOptionDisabled: (value, states) => value === 'cooking' && states['binary_sensor.door']?.state === 'on',
           read: (states) => states['sensor.cycle']?.state ?? 'idle',
@@ -111,7 +107,7 @@ export const Simulator: Story = {
         {
           label: 'Set time left (seconds)',
           min: 0, max: 5940,
-          read: (states) => states['sensor.cycle']?.state === 'cooking' ? String(secondsRemaining(states)) : states['sensor.paused_seconds']?.state ?? '0',
+          read: (states) => states['sensor.paused_seconds']?.state ?? '0',
           write(value, states) {
             return {
               'sensor.paused_seconds': state(value),
@@ -119,21 +115,20 @@ export const Simulator: Story = {
             };
           },
         },
-        stateNumber('Reported power (W)', 'sensor.power', 0, 2000, { step: 50, format: (value) => `${value} W` }),
+        stateNumber('Reported power (W)', 'sensor.power', 0, 2000, 50),
       ],
     },
     lampAndVent,
-  ], {}, { apply: stopCycle(args) }),
-};
+  ], {}, { apply: stopCycle(args) }, (seed) => ({ ...seed, entities: simulatedCycle(seed) }));
 
+export const Simulator: Story = microwaveSimulator(meta.args);
 export const Playground: Story = { ...Simulator };
 export const Desktop: Story = { ...Simulator, globals: desktopViewport };
 export const Mobile: Story = { ...Simulator, globals: mobileViewport };
 export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
-export const DoorOpen: Story = {
-  ...Simulator,
-  args: { entities: { ...meta.args.entities, 'binary_sensor.door': state('on'), 'sensor.cycle': state('idle') } },
-};
-export const Paused: Story = { ...Simulator, args: { entities: { ...meta.args.entities, 'sensor.cycle': state('paused') } } };
-export const WaitingForFinishTime: Story = { ...Simulator, args: { countdownSeconds: null } };
-export const MissingDoorSensor: Story = { parameters: simulatorParameters, args: { bindings: { ...meta.args.bindings, door: undefined } } };
+export const DoorOpen: Story = microwaveSimulator({ ...meta.args,
+  entities: { ...meta.args.entities, 'binary_sensor.door': state('on'), 'sensor.cycle': state('idle') },
+});
+export const Paused: Story = microwaveSimulator({ ...meta.args, entities: { ...meta.args.entities, 'sensor.cycle': state('paused') } });
+export const WaitingForFinishTime: Story = microwaveSimulator({ ...meta.args, countdownSeconds: null });
+export const MissingDoorSensor: Story = { parameters: diagnosticParameters, args: { bindings: { ...meta.args.bindings, door: undefined } } };

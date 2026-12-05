@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { applianceFixture, commonControls, desktopViewport, integrationParameters, mobileViewport, state } from './fixture.ts';
 import type { ApplianceArgs } from './fixture.ts';
-import { entityField, entitySwitch, fahrenheitField, simulate, simulatorParameters, stateNumber } from './simulator.ts';
+import { entityField, entitySwitch, fahrenheitField, simulatorStory, stateNumber } from './simulator.ts';
 
 interface OvenArgs extends ApplianceArgs {
   homeAssistantUnit: '°F' | '°C';
@@ -57,9 +57,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<OvenArgs>;
 
-export const Simulator: Story = {
-  parameters: simulatorParameters,
-  render: (args) => simulate('kitchen-wall-oven-card', args, [
+const ovenSimulator = (args: OvenArgs) => simulatorStory('kitchen-wall-oven-card', args, [
     {
       label: 'Cooking',
       fields: [
@@ -95,31 +93,29 @@ export const Simulator: Story = {
   ], {
     'switch.convection': 'Convection conversion', 'select.sound': 'Sound level',
     'select.tone': 'End tone', 'select.clock': 'Clock format',
-  }, ovenOptions(args)),
-};
+  }, ovenOptions(args));
 
+export const Simulator: Story = ovenSimulator(meta.args);
 export const Playground: Story = { ...Simulator };
 export const Desktop: Story = { ...Simulator, globals: desktopViewport };
 export const Mobile: Story = { ...Simulator, globals: mobileViewport };
 export const HomeAssistantIntegration: Story = { parameters: integrationParameters };
-export const RemoteDisabled: Story = { ...Simulator, args: { entities: { ...meta.args.entities, 'binary_sensor.remote': state('off') } } };
-export const Idle: Story = {
-  ...Simulator,
-  args: { entities: {
+export const RemoteDisabled: Story = ovenSimulator({ ...meta.args, entities: { ...meta.args.entities, 'binary_sensor.remote': state('off') } });
+export const Idle: Story = ovenSimulator({
+  ...meta.args,
+  entities: {
     ...meta.args.entities,
     'water_heater.oven': state('off', { ...ovenAttributes, current_temperature: 38, operation_mode: 'off' }),
     'sensor.oven_status': state('Off'), 'sensor.cook_seconds': state('0'),
-  } },
-};
-export const Fahrenheit: Story = {
-  ...Simulator,
-  args: {
-    homeAssistantUnit: '°F',
-    entities: {
-      ...meta.args.entities,
-      'water_heater.oven': state('Bake', {
-        ...ovenAttributes, current_temperature: 329, temperature: 350, temperature_unit: '°F', min_temp: 170, max_temp: 550,
-      }),
-    },
   },
-};
+});
+export const Fahrenheit: Story = ovenSimulator({
+  ...meta.args,
+  homeAssistantUnit: '°F',
+  entities: {
+    ...meta.args.entities,
+    'water_heater.oven': state('Bake', {
+      ...ovenAttributes, current_temperature: 329, temperature: 350, temperature_unit: '°F', min_temp: 170, max_temp: 550,
+    }),
+  },
+});
