@@ -1,20 +1,34 @@
 # Kitchen Appliance Cards
 
-Three Home Assistant dashboard cards in one JavaScript module. Choose the entities from your own appliance integrations in the visual card editor. The cards render locally in the Home Assistant frontend and use Home Assistant actions for controls.
+Three independent Home Assistant dashboard cards in one installable package. Add just the card you need. Each card reads entities from the integration you configure for that appliance and uses Home Assistant actions for its controls.
 
-![Preview of the cooktop, microwave, and wall oven cards with sample readings](demo/cards.svg)
+## Reference appliances and integrations
+
+| Card | Brand and reference model | Integration that provides the data |
+| --- | --- | --- |
+| Cooktop | Samsung **NZ30K7880US/AA**, 30-inch Flex Zone induction cooktop | [LocalThings](https://github.com/mbillow/localthings/tree/main) (`localthings`, upstream `main`). Provides burner power, residual heat, activity, lock, and timer entities when supported. |
+| Microwave | Samsung **ME21DG6300SRAA**, 2.1 cu. ft. over-the-range microwave | [LocalThings](https://github.com/mbillow/localthings/tree/main) (`localthings`, upstream `main`). Provides door and cooking state, estimated finish, power, and the optional Stop, lamp, and vent controls. |
+| Wall oven | GE Profile **PKS7000SN4SS**, sold as **PKS7000SNSS** | [GE Home Appliances (SmartHQ) by simbaja](https://github.com/simbaja/ha_gehome/tree/master) (`ge_home`, upstream `master`). Provides the `water_heater` oven entity, Remote Enable, and optional timer, probe, light, and settings entities. Choose the linked `ge_home` integration for the controls in this card. |
+
+The Samsung reference models were identified from matching LocalThings hardware reports. The cooktop report identifies [NZ30K7880US](https://github.com/mbillow/localthings/issues/508) and the microwave report identifies [ME21DG6300SR](https://github.com/mbillow/localthings/issues/137). Check your appliance's model label and entity list before configuring a card. Other models can work if they expose the same entities and fit the card's layout.
 
 ## Install
 
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=holblin&repository=kitchen-appliance-cards&category=plugin)
 
-1. Go to **Settings → Marketplace**, open **Custom repositories**, and add `https://github.com/holblin/kitchen-appliance-cards` with type **Dashboard**. In HACS, choose the equivalent dashboard or plugin category.
-2. Install **Kitchen Appliance Cards** and reload the dashboard.
-3. Edit a dashboard, choose **Add card**, and select **Kitchen · Cooktop**, **Kitchen · Microwave**, or **Kitchen · Wall oven**. Select the relevant entities and save.
+1. Install and configure the integration for your appliance. In **Settings → Devices & services**, open the device and check which entities it exposes. Enable any optional entities you want to use.
+2. Go to **Settings → Marketplace**, open **Custom repositories**, and add `https://github.com/holblin/kitchen-appliance-cards` with type **Dashboard**. In HACS, choose the equivalent dashboard or plugin category.
+3. Install **Kitchen Appliance Cards** and reload the dashboard.
+4. Edit a dashboard, choose **Add card**, and select **Kitchen · Cooktop**, **Kitchen · Microwave**, or **Kitchen · Wall oven**. Select the relevant entities and save. You can add one card, multiple cards, or multiple instances of the same card.
 
-For manual installation, download `kitchen-appliance-cards.js` from the [latest release](https://github.com/holblin/kitchen-appliance-cards/releases/latest), copy it to `config/www`, and add `/local/kitchen-appliance-cards.js` as a **JavaScript module** under dashboard resources. Reload the page after updating the file.
+Install the [latest release](https://github.com/holblin/kitchen-appliance-cards/releases/latest) for normal use. The [`main` branch](https://github.com/holblin/kitchen-appliance-cards/tree/main) has the source and latest documentation. For manual installation, copy the release's `kitchen-appliance-cards.js` into `config/www`, add `/local/kitchen-appliance-cards.js` as a **JavaScript module** under dashboard resources, and reload the page.
 
 ## Cooktop
+
+| Samsung NZ30K7880US/AA | Cooktop card preview |
+| :---: | :---: |
+| <img width="320" alt="Samsung NZ30K7880US/AA induction cooktop" src="https://images.samsung.com/is/image/samsung/p6pim/us/nz30k7880us-aa/gallery/us-30-smart-induction-cooktop-in-stainless-steel-nz30k7880us-aa-550873832?wid=560"> | <img width="320" alt="Cooktop card showing four positions and a residual heat warning" src="demo/cooktop-card.svg"> |
+| [Product photo and specifications · Samsung](https://www.samsung.com/us/cooking-appliances/cooktops/induction-30-built-in-induction-cooktop-with-flex-cookzone-in-stainless-steel-sku-nz30k7880us-aa/) | Sample entity readings |
 
 The graphic fits a four-position induction layout with a split Flex Zone on the left. Assign each power and residual-heat sensor to its verified physical position. Sensor numbering varies by appliance. The cooktop card monitors heat and can operate an optional cooktop work light and vent.
 
@@ -29,6 +43,11 @@ activity: binary_sensor.cooktop_active
 ```
 
 ## Microwave
+
+| Samsung ME21DG6300SRAA | Microwave card preview |
+| :---: | :---: |
+| <img width="320" alt="Samsung ME21DG6300SRAA stainless steel over-the-range microwave" src="https://images.samsung.com/is/image/samsung/p6pim/us/me21dg6300sraa/gallery/us-me7500d-me21dg6300srac-me21dg6300sraa-554816955?wid=560"> | <img width="320" alt="Microwave card showing a countdown in the door and lamp and vent controls" src="demo/microwave-card.svg"> |
+| [Product photo and specifications · Samsung](https://www.samsung.com/us/microwaves/over-the-range/2-1-cu-ft-over-the-range-microwave-with-wi-fi-in-fingerprint-resistant-stainless-steel-sku-me21dg6300sraa/) | Sample entity readings |
 
 The graphic opens and closes with a binary door sensor. The countdown uses a valid finish timestamp and refreshes once a second during cooking. Its accuracy depends on how closely the integration reports the device's remaining time. Stop appears on the door during an active or paused cycle and asks for confirmation.
 
@@ -46,6 +65,11 @@ fan: fan.microwave_vent
 The `door` binary sensor should report `on` for open. A `machine` sensor may report `active`, `cooking`, `pause`, `paused`, or `idle`. A running binary sensor can also be used, with `on` treated as cooking. The optional `lamp_level` selector uses the LocalThings `off` / `low` / `high` options and toggles between off and high. A `lamp` light entity can be used instead. The optional `fan` button implements the four-speed cycle 0% → 100% → 75% → 50% → 25% → 0%.
 
 ## Wall oven
+
+| GE Profile PKS7000SNSS | Wall oven card preview |
+| :---: | :---: |
+| <img width="270" alt="GE Profile PKS7000SNSS stainless steel wall oven" src="https://images.salsify.com/image/upload/s--8PVjc_ji--/otgtiio1f3aktztrilvr.jpg"> | <img width="270" alt="Wall oven card showing temperatures in Fahrenheit and Celsius while baking" src="demo/oven-card.svg"> |
+| [Product photo and specifications · GE Appliances](https://products.geappliances.com/appliance/gea-specs/PKS7000SNSS/support) | Sample entity readings |
 
 The display shows Fahrenheit and Celsius together. The **Cook** dialog offers a Fahrenheit control for compatible GE Home ovens and the gear opens optional settings. The oven entity in this GE Home integration uses Home Assistant's `water_heater` domain. Select the oven and its Remote Enable sensor before opting in to heating actions.
 
